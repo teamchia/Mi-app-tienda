@@ -8,13 +8,16 @@ import {
   ActivityIndicator,
   Alert,
   TouchableOpacity,
+  Image,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   fetchProduct,
   createProduct,
   updateProduct,
   deleteProduct,
   fetchCategories,
+  uploadImage,
 } from "../api/woocommerce";
 import {
   analyzeSeo,
@@ -46,7 +49,9 @@ export default function ProductFormScreen({ route, navigation }) {
   const [focusKeyword, setFocusKeyword] = useState("");
   const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
   const [imageUrl, setImageUrl] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
+const [imageAlt, setImageAlt] = useState("");
+const [imageUploading, setImageUploading] = useState(false);
+const [imageLocal, setImageLocal] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -86,6 +91,91 @@ export default function ProductFormScreen({ route, navigation }) {
   );
 
   const seo = analyzeSeo(draftProduct);
+  const handlePickImage = async () => {
+    try {
+      // Pedir permisos
+      const { status } =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permiso denegado",
+          "Necesitamos acceso a tu galería para subir imágenes."
+        );
+        return;
+      }
+
+      // Abrir galería
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled) return;
+
+      const localUri = result.assets[0].uri;
+      setImageLocal(localUri);
+
+      // Subir a WordPress
+      setImageUploading(true);
+      Alert.alert("Subiendo", "Subiendo imagen a tu tienda...");
+
+      const uploaded = await uploadImage(localUri);
+      setImageUrl(uploaded.src);
+      if (!imageAlt) setImageAlt(uploaded.alt || "");
+
+      Alert.alert("✅ Imagen subida", "La imagen se subió correctamente.");
+    } catch (e) {
+      Alert.alert(
+        "Error al subir imagen",
+        e?.response?.data?.message || e.message || "Intenta de nuevo."
+      );
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    try {
+      // Pedir permisos de cámara
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permiso denegado",
+          "Necesitamos acceso a tu cámara para tomar fotos."
+        );
+        return;
+      }
+
+      // Abrir cámara
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (result.canceled) return;
+
+      const localUri = result.assets[0].uri;
+      setImageLocal(localUri);
+
+      // Subir a WordPress
+      setImageUploading(true);
+      Alert.alert("Subiendo", "Subiendo foto a tu tienda...");
+
+      const uploaded = await uploadImage(localUri);
+      setImageUrl(uploaded.src);
+      if (!imageAlt) setImageAlt(uploaded.alt || "");
+
+      Alert.alert("✅ Foto subida", "La foto se subió correctamente.");
+    } catch (e) {
+      Alert.alert(
+        "Error al subir foto",
+        e?.response?.data?.message || e.message || "Intenta de nuevo."
+      );
+    } finally {
+      setImageUploading(false);
+    }
+  };
 
   const toggleCategory = (id) => {
     setSelectedCategoryIds((prev) =>
@@ -206,15 +296,59 @@ export default function ProductFormScreen({ route, navigation }) {
         </View>
       </Field>
 
-      <Field label="Imagen (URL)">
-        <TextInput
-          style={styles.input}
-          value={imageUrl}
-          onChangeText={setImageUrl}
-          placeholder="https://..."
-          autoCapitalize="none"
-        />
-      </Field>
+      <Field label="Imagen del producto">
+  {/* Preview de imagen */}
+  {(imageLocal || imageUrl) ? (
+    <Image
+      source={{ uri: imageLocal || imageUrl }}
+      style={styles.imagePreview}
+      resizeMode="cover"
+    />
+  ) : (
+    <View style={styles.imagePlaceholder}>
+      <Text style={styles.imagePlaceholderText}>Sin imagen</Text>
+    </View>
+  )}
+
+  {/* Botones de imagen */}
+  <View style={styles.imageButtons}>
+    <TouchableOpacity
+      style={[styles.imageBtn, imageUploading && { opacity: 0.5 }]}
+      onPress={handlePickImage}
+      disabled={imageUploading}
+    >
+      <Text style={styles.imageBtnText}>
+        {imageUploading ? "Subiendo..." : "📷 Galería"}
+      </Text>
+    </TouchableOpacity>
+
+    <TouchableOpacity
+      style={[styles.imageBtn, imageUploading && { opacity: 0.5 }]}
+      onPress={handleTakePhoto}
+      disabled={imageUploading}
+    >
+      <Text style={styles.imageBtnText}>
+        {imageUploading ? "Subiendo..." : "📸 Cámara"}
+      </Text>
+    </TouchableOpacity>
+  </View>
+
+  {/* URL manual por si acaso */}
+  <TextInput
+    style={[styles.input, { marginTop: 8 }]}
+    value={imageUrl}
+    onChangeText={setImageUrl}
+    placeholder="O pega una URL de imagen..."
+    autoCapitalize="none"
+  />
+
+  {imageUploading && (
+    <ActivityIndicator
+      color="#1F2A44"
+      style={{ marginTop: 8 }}
+    />
+  )}
+</Field>
 
       <Field label="Texto alternativo de la imagen (alt)">
         <TextInput
@@ -387,7 +521,44 @@ const styles = StyleSheet.create({
   checkIcon: { width: 22, fontSize: 15, fontWeight: "900" },
   checkLabel: { fontSize: 13, fontWeight: "600", color: "#1F2A44" },
   checkDetail: { fontSize: 12, color: "#5B6472" },
-  deleteText: {
+  imagePreview: {
+    width: "100%",
+    height: 200,
+    borderRadius: 12,
+    marginBottom: 10,
+    backgroundColor: "#F0F1F5",
+  },
+  imagePlaceholder: {
+    width: "100%",
+    height: 150,
+    borderRadius: 12,
+    backgroundColor: "#F0F1F5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  imagePlaceholderText: {
+    color: "#B8BEC9",
+    fontSize: 14,
+  },
+  imageButtons: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 8,
+  },
+  imageBtn: {
+    flex: 1,
+    backgroundColor: "#1F2A44",
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  imageBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+deleteText: {
     color: "#C0392B",
     textAlign: "center",
     fontWeight: "700",

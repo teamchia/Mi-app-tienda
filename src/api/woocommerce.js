@@ -110,4 +110,49 @@ export async function createCategory(name) {
   const api = await client();
   const { data } = await api.post("/products/categories", { name });
   return data;
+
+// ---------- Media / Imágenes ----------
+
+export async function uploadImage(localUri) {
+  const { siteUrl, consumerKey, consumerSecret } = await getCredentials();
+  if (!siteUrl || !consumerKey || !consumerSecret) {
+    throw new Error("Faltan credenciales.");
+  }
+
+  // Obtener el nombre del archivo
+  const filename = localUri.split("/").pop();
+  const match = /\.(\w+)$/.exec(filename);
+  const ext = match ? match[1].toLowerCase() : "jpg";
+  const mimeType = ext === "png" ? "image/png" : "image/jpeg";
+
+  // Crear el FormData
+  const formData = new FormData();
+  formData.append("file", {
+    uri: localUri,
+    name: filename,
+    type: mimeType,
+  });
+
+  // Crear credenciales en base64
+  const credentials = btoa(`${consumerKey}:${consumerSecret}`);
+
+  const response = await axios.post(
+    `${siteUrl}/wp-json/wp/v2/media`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+        Authorization: `Basic ${credentials}`,
+      },
+      timeout: 60000,
+    }
+  );
+
+  return {
+    id: response.data.id,
+    src: response.data.source_url,
+    alt: response.data.alt_text || "",
+  };
 }
+}
+
