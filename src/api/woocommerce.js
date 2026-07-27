@@ -1,3 +1,4 @@
+
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
 
@@ -110,6 +111,7 @@ export async function createCategory(name) {
   const api = await client();
   const { data } = await api.post("/products/categories", { name });
   return data;
+}
 
 // ---------- Media / Imágenes ----------
 
@@ -119,13 +121,11 @@ export async function uploadImage(localUri) {
     throw new Error("Faltan credenciales.");
   }
 
-  // Obtener el nombre del archivo
   const filename = localUri.split("/").pop();
   const match = /\.(\w+)$/.exec(filename);
   const ext = match ? match[1].toLowerCase() : "jpg";
   const mimeType = ext === "png" ? "image/png" : "image/jpeg";
 
-  // Crear el FormData
   const formData = new FormData();
   formData.append("file", {
     uri: localUri,
@@ -133,7 +133,6 @@ export async function uploadImage(localUri) {
     type: mimeType,
   });
 
-  // Crear credenciales en base64
   const credentials = btoa(`${consumerKey}:${consumerSecret}`);
 
   const response = await axios.post(
@@ -154,5 +153,3 @@ export async function uploadImage(localUri) {
     alt: response.data.alt_text || "",
   };
 }
-}
-
