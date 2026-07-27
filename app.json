@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Mi Tienda",
+    "slug": "mi-app-tienda",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1F2A44"
+    },
+    "android": {
+      "package": "com.mitienda.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1F2A44"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "REEMPLAZA-CON-TU-PROJECT-ID"
+      }
+    }
+  }
+}
