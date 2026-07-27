@@ -1,4 +1,3 @@
-
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
 
@@ -110,6 +109,69 @@ export async function fetchCategories() {
 export async function createCategory(name) {
   const api = await client();
   const { data } = await api.post("/products/categories", { name });
+  return data;
+}
+
+// ---------- Variaciones ----------
+
+export async function fetchVariations(productId) {
+  const api = await client();
+  const { data } = await api.get(`/products/${productId}/variations`, {
+    params: { per_page: 100 },
+  });
+  return data;
+}
+
+export async function createVariation(productId, payload) {
+  const api = await client();
+  const { data } = await api.post(`/products/${productId}/variations`, payload);
+  return data;
+}
+
+export async function updateVariation(productId, variationId, payload) {
+  const api = await client();
+  const { data } = await api.put(
+    `/products/${productId}/variations/${variationId}`,
+    payload
+  );
+  return data;
+}
+
+export async function deleteVariation(productId, variationId) {
+  const api = await client();
+  const { data } = await api.delete(
+    `/products/${productId}/variations/${variationId}`,
+    { params: { force: true } }
+  );
+  return data;
+}
+
+// ---------- Atributos ----------
+
+export async function fetchAttributes() {
+  const api = await client();
+  const { data } = await api.get("/products/attributes", {
+    params: { per_page: 100 },
+  });
+  return data;
+}
+
+export async function createAttribute(name) {
+  const api = await client();
+  const { data } = await api.post("/products/attributes", {
+    name,
+    type: "select",
+    has_archives: false,
+  });
+  return data;
+}
+
+export async function fetchAttributeTerms(attributeId) {
+  const api = await client();
+  const { data } = await api.get(
+    `/products/attributes/${attributeId}/terms`,
+    { params: { per_page: 100 } }
+  );
   return data;
 }
 
