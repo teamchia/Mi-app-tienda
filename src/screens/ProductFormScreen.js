@@ -154,6 +154,39 @@ export default function ProductFormScreen({ route, navigation }) {
     }
   };
 
+    var moveImageUp = function(index) {
+    if (index === 0) return;
+    setImages(function(prev) {
+      var newArr = prev.slice();
+      var temp = newArr[index - 1];
+      newArr[index - 1] = newArr[index];
+      newArr[index] = temp;
+      return newArr;
+    });
+  };
+
+  var moveImageDown = function(index) {
+    if (index >= images.length - 1) return;
+    setImages(function(prev) {
+      var newArr = prev.slice();
+      var temp = newArr[index + 1];
+      newArr[index + 1] = newArr[index];
+      newArr[index] = temp;
+      return newArr;
+    });
+  };
+
+  var makeMainImage = function(index) {
+    if (index === 0) return;
+    setImages(function(prev) {
+      var newArr = prev.slice();
+      var item = newArr.splice(index, 1)[0];
+      newArr.unshift(item);
+      return newArr;
+    });
+    Alert.alert("Imagen principal", "Esta imagen ahora es la principal.");
+  };
+
   const removeImage = (index) => {
     Alert.alert("Eliminar imagen", "Quieres eliminar esta imagen?", [
       { text: "Cancelar", style: "cancel" },
@@ -444,13 +477,38 @@ export default function ProductFormScreen({ route, navigation }) {
                   <Text style={styles.mainBadgeText}>Principal</Text>
                 </View>
               )}
-              <TouchableOpacity
-                style={styles.removeImageBtn}
-                onPress={() => removeImage(index)}
-              >
-                <Text style={styles.removeImageText}>X</Text>
-              </TouchableOpacity>
-              <TextInput
+                            <View style={styles.imageActions}>
+                {index !== 0 && (
+                  <TouchableOpacity
+                    style={styles.imgActionBtn}
+                    onPress={function() { makeMainImage(index); }}
+                  >
+                    <Text style={styles.imgActionText}>★</Text>
+                  </TouchableOpacity>
+                )}
+                {index > 0 && (
+                  <TouchableOpacity
+                    style={styles.imgActionBtn}
+                    onPress={function() { moveImageUp(index); }}
+                  >
+                    <Text style={styles.imgActionText}>▲</Text>
+                  </TouchableOpacity>
+                )}
+                {index < images.length - 1 && (
+                  <TouchableOpacity
+                    style={styles.imgActionBtn}
+                    onPress={function() { moveImageDown(index); }}
+                  >
+                    <Text style={styles.imgActionText}>▼</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={[styles.imgActionBtn, { backgroundColor: "#C0392B" }]}
+                  onPress={function() { removeImage(index); }}
+                >
+                  <Text style={[styles.imgActionText, { color: "#fff" }]}>X</Text>
+                </TouchableOpacity>
+              </View>
                 style={styles.altInput}
                 value={img.alt}
                 onChangeText={(val) => updateImageAlt(index, val)}
@@ -726,28 +784,24 @@ backgroundColor: "#F0F1F5",
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  mainBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
-  removeImageBtn: {
+    imageActions: {
     position: "absolute",
-    top: 6,
-    right: 6,
-    backgroundColor: "#C0392B",
-    borderRadius: 999,
+    top: 4,
+    right: 4,
+    flexDirection: "row",
+    gap: 3,
+  },
+  imgActionBtn: {
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderRadius: 6,
     width: 22,
     height: 22,
     alignItems: "center",
     justifyContent: "center",
   },
-  removeImageText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-  altInput: {
-backgroundColor: "#fff",
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#E1E4EB",
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+  imgActionText: {
     fontSize: 11,
-    marginTop: 4,
+    fontWeight: "700",
     color: "#1F2A44",
   },
   addImageWrapper: {
