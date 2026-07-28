@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-,
+},
   textArea: { minHeight: 70, textAlignVertical: "top" },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
