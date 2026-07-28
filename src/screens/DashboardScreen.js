@@ -12,44 +12,50 @@ import { useFocusEffect } from "@react-navigation/native";
 import { fetchAllProducts, fetchCategories } from "../api/woocommerce";
 import { analyzeSeo } from "../seo/seoChecker";
 import { StatCard } from "../components/StatCard";
+import { useTheme } from "../context/ThemeContext";
 
 export default function DashboardScreen({ navigation }) {
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [stats, setStats] = useState({
-    total: 0,
-    seoGood: 0,
-    seoNeeds: 0,
-    seoPoor: 0,
-  });
-  const [categories, setCategories] = useState([]);
-  const [recentProducts, setRecentProducts] = useState([]);
+  var themeCtx = useTheme();
+  var theme = themeCtx.theme;
+  var c = theme.colors;
 
-  const load = useCallback(async () => {
+  var loading_state = useState(true);
+  var loading = loading_state[0];
+  var setLoading = loading_state[1];
+
+  var refreshing_state = useState(false);
+  var refreshing = refreshing_state[0];
+  var setRefreshing = refreshing_state[1];
+
+  var stats_state = useState({ total: 0, seoGood: 0, seoNeeds: 0, seoPoor: 0 });
+  var stats = stats_state[0];
+  var setStats = stats_state[1];
+
+  var categories_state = useState([]);
+  var categories = categories_state[0];
+  var setCategories = categories_state[1];
+
+  var recentProducts_state = useState([]);
+  var recentProducts = recentProducts_state[0];
+  var setRecentProducts = recentProducts_state[1];
+
+  var load = useCallback(async function() {
     try {
-      const [products, cats] = await Promise.all([
-        fetchAllProducts(),
-        fetchCategories(),
-      ]);
+      var products = await fetchAllProducts();
+      var cats = await fetchCategories();
 
-      let seoGood = 0;
-      let seoNeeds = 0;
-      let seoPoor = 0;
+      var seoGood = 0;
+      var seoNeeds = 0;
+      var seoPoor = 0;
 
-      products.forEach((p) => {
-        const { level } = analyzeSeo(p);
+      products.forEach(function(p) {
+        var level = analyzeSeo(p).level;
         if (level === "good") seoGood++;
         else if (level === "needs_work") seoNeeds++;
         else seoPoor++;
       });
 
-      setStats({
-        total: products.length,
-        seoGood,
-        seoNeeds,
-        seoPoor,
-      });
-
+      setStats({ total: products.length, seoGood, seoNeeds, seoPoor });
       setCategories(cats);
       setRecentProducts(products.slice(0, 5));
     } catch (e) {
@@ -58,147 +64,132 @@ export default function DashboardScreen({ navigation }) {
   }, []);
 
   useFocusEffect(
-    useCallback(() => {
+    useCallback(function() {
       setLoading(true);
-      load().finally(() => setLoading(false));
+      load().finally(function() { setLoading(false); });
     }, [load])
   );
 
-  const onRefresh = () => {
+  var onRefresh = function() {
     setRefreshing(true);
-    load().finally(() => setRefreshing(false));
+    load().finally(function() { setRefreshing(false); });
   };
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1F2A44" />
-        <Text style={styles.loadingText}>Cargando tu tienda...</Text>
+      <View style={[styles.center, { backgroundColor: c.background }]}>
+        <ActivityIndicator size="large" color={c.primary} />
+        <Text style={[styles.loadingText, { color: c.textSecondary }]}>
+          Cargando tu tienda...
+        </Text>
       </View>
     );
   }
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: c.background }]}
       contentContainerStyle={{ paddingBottom: 100 }}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
     >
-      {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Mi Tienda</Text>
-        <Text style={styles.subtitle}>Panel de control</Text>
+        <Text style={[styles.title, { color: c.text }]}>Mi Tienda</Text>
+        <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+          Panel de control
+        </Text>
       </View>
 
-      {/* Stats generales */}
-      <Text style={styles.sectionTitle}>Resumen</Text>
+      <Text style={[styles.sectionTitle, { color: c.text }]}>Resumen</Text>
       <View style={styles.statsRow}>
-        <StatCard
-          label="Total productos"
-          value={stats.total}
-          accent="#1F2A44"
-        />
-        <StatCard
-          label="SEO completo"
-          value={stats.seoGood}
-          accent="#1E8A4C"
-        />
+        <StatCard label="Total" value={stats.total} accent={c.primary} theme={theme} />
+        <StatCard label="SEO bien" value={stats.seoGood} accent={c.success} theme={theme} />
       </View>
       <View style={[styles.statsRow, { marginTop: 8 }]}>
-        <StatCard
-          label="SEO a medias"
-          value={stats.seoNeeds}
-          accent="#B5790A"
-        />
-        <StatCard
-          label="Falta SEO"
-          value={stats.seoPoor}
-          accent="#C0392B"
-        />
+        <StatCard label="SEO medio" value={stats.seoNeeds} accent={c.warning} theme={theme} />
+        <StatCard label="Falta SEO" value={stats.seoPoor} accent={c.error} theme={theme} />
       </View>
 
-      {/* Accesos rápidos SEO */}
-      <Text style={styles.sectionTitle}>Estado SEO</Text>
+      <Text style={[styles.sectionTitle, { color: c.text }]}>Estado SEO</Text>
+
       <TouchableOpacity
-        style={[styles.seoCard, { borderLeftColor: "#1E8A4C" }]}
-        onPress={() =>
-          navigation.navigate("Products", { filterSeoLevel: "good" })
-        }
+        style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.success }]}
+        onPress={function() { navigation.navigate("Products", { filterSeoLevel: "good" }); }}
       >
-        <Text style={styles.seoCardTitle}>✓ SEO Completo</Text>
-        <Text style={styles.seoCardCount}>{stats.seoGood} productos</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>✓ SEO Completo</Text>
+        <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
+          {stats.seoGood + " productos"}
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={[styles.seoCard, { borderLeftColor: "#B5790A" }]}
-        onPress={() =>
-          navigation.navigate("Products", { filterSeoLevel: "needs_work" })
-        }
+        style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.warning }]}
+        onPress={function() { navigation.navigate("Products", { filterSeoLevel: "needs_work" }); }}
       >
-        <Text style={styles.seoCardTitle}>! SEO a medias</Text>
-        <Text style={styles.seoCardCount}>{stats.seoNeeds} productos</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>! SEO a medias</Text>
+        <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
+          {stats.seoNeeds + " productos"}
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={[styles.seoCard, { borderLeftColor: "#C0392B" }]}
-        onPress={() =>
-          navigation.navigate("Products", { filterSeoLevel: "poor" })
-        }
+        style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.error }]}
+        onPress={function() { navigation.navigate("Products", { filterSeoLevel: "poor" }); }}
       >
-        <Text style={styles.seoCardTitle}>✕ Falta SEO</Text>
-        <Text style={styles.seoCardCount}>{stats.seoPoor} productos</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>✕ Falta SEO</Text>
+        <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
+          {stats.seoPoor + " productos"}
+        </Text>
       </TouchableOpacity>
 
-      {/* Categorías */}
-      <Text style={styles.sectionTitle}>Categorías</Text>
+      <Text style={[styles.sectionTitle, { color: c.text }]}>Categorias</Text>
       {categories.length === 0 ? (
-        <Text style={styles.empty}>No hay categorías creadas.</Text>
+        <Text style={[styles.empty, { color: c.textSecondary }]}>
+          No hay categorias creadas.
+        </Text>
       ) : (
-        categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            style={styles.categoryCard}
-            onPress={() =>
-              navigation.navigate("Products", {
-                categoryId: cat.id,
-                categoryName: cat.name,
-              })
-            }
-          >
-            <Text style={styles.categoryName}>{cat.name}</Text>
-            <Text style={styles.categoryCount}>
-              {cat.count || 0} productos →
-            </Text>
-          </TouchableOpacity>
-        ))
+        categories.map(function(cat) {
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.categoryCard, { backgroundColor: c.card, borderColor: c.borderLight }]}
+              onPress={function() {
+                navigation.navigate("Products", {
+                  categoryId: cat.id,
+                  categoryName: cat.name,
+                });
+              }}
+            >
+              <Text style={[styles.categoryName, { color: c.text }]}>{cat.name}</Text>
+              <Text style={[styles.categoryCount, { color: c.textSecondary }]}>
+                {(cat.count || 0) + " productos →"}
+              </Text>
+            </TouchableOpacity>
+          );
+        })
       )}
 
-      {/* Productos recientes */}
-      <Text style={styles.sectionTitle}>Productos recientes</Text>
-      {recentProducts.map((p) => {
-        const { score, level } = analyzeSeo(p);
-        const levelColor =
-          level === "good"
-            ? "#1E8A4C"
-            : level === "needs_work"
-            ? "#B5790A"
-            : "#C0392B";
+      <Text style={[styles.sectionTitle, { color: c.text }]}>Productos recientes</Text>
+      {recentProducts.map(function(p) {
+        var seoResult = analyzeSeo(p);
+        var score = seoResult.score;
+        var level = seoResult.level;
+        var levelColor = level === "good" ? c.success : level === "needs_work" ? c.warning : c.error;
         return (
           <TouchableOpacity
             key={p.id}
-            style={styles.recentCard}
-            onPress={() =>
-              navigation.navigate("ProductForm", { productId: p.id })
-            }
+            style={[styles.recentCard, { backgroundColor: c.card, borderColor: c.borderLight }]}
+            onPress={function() {
+              navigation.navigate("ProductForm", { productId: p.id });
+            }}
           >
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={styles.recentName}>
+              <Text numberOfLines={1} style={[styles.recentName, { color: c.text }]}>
                 {p.name || "(Sin nombre)"}
               </Text>
-              <Text style={styles.recentPrice}>
-                {p.price ? `$${p.price}` : "Sin precio"}
+              <Text style={[styles.recentPrice, { color: c.textSecondary }]}>
+                {p.price ? "$" + p.price : "Sin precio"}
               </Text>
             </View>
             <View style={[styles.scoreBadge, { backgroundColor: levelColor }]}>
@@ -208,10 +199,9 @@ export default function DashboardScreen({ navigation }) {
         );
       })}
 
-      {/* Botón nuevo producto */}
       <TouchableOpacity
-        style={styles.newProductBtn}
-        onPress={() => navigation.navigate("ProductForm", {})}
+        style={[styles.newProductBtn, { backgroundColor: c.primary }]}
+        onPress={function() { navigation.navigate("ProductForm", {}); }}
       >
         <Text style={styles.newProductText}>+ Nuevo producto</Text>
       </TouchableOpacity>
@@ -219,110 +209,48 @@ export default function DashboardScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F6F7FB",
-    paddingHorizontal: 20,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F6F7FB",
-  },
-  loadingText: {
-    marginTop: 12,
-    color: "#5B6472",
-    fontSize: 14,
-  },
-  header: {
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: "#1F2A44",
-  },
-  subtitle: {
-    fontSize: 14,
-    color: "#5B6472",
-    marginTop: 2,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#1F2A44",
-    marginTop: 24,
-    marginBottom: 12,
-  },
-  statsRow: {
-    flexDirection: "row",
-    marginHorizontal: -4,
-  },
+var styles = StyleSheet.create({
+  container: { flex: 1, paddingHorizontal: 20 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  loadingText: { marginTop: 12, fontSize: 14 },
+  header: { paddingTop: 60, paddingBottom: 20 },
+  title: { fontSize: 28, fontWeight: "800" },
+  subtitle: { fontSize: 14, marginTop: 2 },
+  sectionTitle: { fontSize: 16, fontWeight: "800", marginTop: 24, marginBottom: 12 },
+  statsRow: { flexDirection: "row", marginHorizontal: -4 },
   seoCard: {
-    backgroundColor: "#fff",
     borderRadius: 12,
     padding: 16,
     marginBottom: 8,
     borderLeftWidth: 4,
     borderWidth: 1,
-    borderColor: "#EEF0F4",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  seoCardTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2A44",
-  },
-  seoCardCount: {
-    fontSize: 13,
-    color: "#5B6472",
-    fontWeight: "600",
-  },
+  seoCardTitle: { fontSize: 14, fontWeight: "700" },
+  seoCardCount: { fontSize: 13, fontWeight: "600" },
   categoryCard: {
-    backgroundColor: "#fff",
     borderRadius: 12,
     padding: 16,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#EEF0F4",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  categoryName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2A44",
-  },
-  categoryCount: {
-    fontSize: 13,
-    color: "#5B6472",
-  },
+  categoryName: { fontSize: 14, fontWeight: "700" },
+  categoryCount: { fontSize: 13 },
   recentCard: {
-    backgroundColor: "#fff",
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#EEF0F4",
     flexDirection: "row",
     alignItems: "center",
   },
-  recentName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1F2A44",
-  },
-  recentPrice: {
-    fontSize: 12,
-    color: "#5B6472",
-    marginTop: 2,
-  },
+  recentName: { fontSize: 14, fontWeight: "700" },
+  recentPrice: { fontSize: 12, marginTop: 2 },
   scoreBadge: {
     width: 40,
     height: 40,
@@ -331,28 +259,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginLeft: 10,
   },
-  scoreText: {
-    color: "#fff",
-    fontWeight: "800",
-    fontSize: 13,
-  },
+  scoreText: { color: "#fff", fontWeight: "800", fontSize: 13 },
   newProductBtn: {
-    backgroundColor: "#1F2A44",
     borderRadius: 12,
     padding: 16,
     alignItems: "center",
     marginTop: 24,
     marginBottom: 20,
   },
-  newProductText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  empty: {
-    color: "#5B6472",
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 8,
-  },
+  newProductText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  empty: { fontSize: 13, textAlign: "center", marginTop: 8 },
 });

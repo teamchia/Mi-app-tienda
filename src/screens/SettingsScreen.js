@@ -7,6 +7,8 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  TouchableOpacity,
+  Switch,
 } from "react-native";
 import { Button } from "../components/Button";
 import {
@@ -14,24 +16,45 @@ import {
   getCredentials,
   fetchCategories,
 } from "../api/woocommerce";
+import { useTheme } from "../context/ThemeContext";
 
 export default function SettingsScreen({ navigation }) {
-  const [siteUrl, setSiteUrl] = useState("");
-  const [consumerKey, setConsumerKey] = useState("");
-  const [consumerSecret, setConsumerSecret] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [testing, setTesting] = useState(false);
+  var themeCtx = useTheme();
+  var theme = themeCtx.theme;
+  var isDark = themeCtx.isDark;
+  var toggleTheme = themeCtx.toggleTheme;
+  var setThemeMode = themeCtx.setThemeMode;
+  var themeMode = themeCtx.themeMode;
 
-  useEffect(() => {
-    (async () => {
-      const creds = await getCredentials();
+  var siteUrl_state = useState("");
+  var siteUrl = siteUrl_state[0];
+  var setSiteUrl = siteUrl_state[1];
+
+  var consumerKey_state = useState("");
+  var consumerKey = consumerKey_state[0];
+  var setConsumerKey = consumerKey_state[1];
+
+  var consumerSecret_state = useState("");
+  var consumerSecret = consumerSecret_state[0];
+  var setConsumerSecret = consumerSecret_state[1];
+
+  var loading_state = useState(false);
+  var loading = loading_state[0];
+  var setLoading = loading_state[1];
+
+  var testing_state = useState(false);
+  var testing = testing_state[0];
+  var setTesting = testing_state[1];
+
+  useEffect(function() {
+    getCredentials().then(function(creds) {
       if (creds.siteUrl) setSiteUrl(creds.siteUrl);
       if (creds.consumerKey) setConsumerKey(creds.consumerKey);
       if (creds.consumerSecret) setConsumerSecret(creds.consumerSecret);
-    })();
+    });
   }, []);
 
-  const handleSave = async () => {
+  var handleSave = async function() {
     if (!siteUrl || !consumerKey || !consumerSecret) {
       Alert.alert("Faltan datos", "Completa la URL y las dos claves.");
       return;
@@ -48,113 +71,226 @@ export default function SettingsScreen({ navigation }) {
     }
   };
 
-  const handleTest = async () => {
+  var handleTest = async function() {
     setTesting(true);
     try {
       await saveCredentials({ siteUrl, consumerKey, consumerSecret });
       await fetchCategories();
-      Alert.alert("Conexión exitosa", "Se conectó correctamente con tu tienda.");
+      Alert.alert("Conexion exitosa", "Se conecto correctamente con tu tienda.");
     } catch (e) {
-      Alert.alert(
-        "No se pudo conectar",
-        e?.response?.data?.message || e.message || "Revisa la URL y las claves."
-      );
+      var msg = "Revisa la URL y las claves.";
+      if (e.response && e.response.data && e.response.data.message) {
+        msg = e.response.data.message;
+      } else if (e.message) {
+        msg = e.message;
+      }
+      Alert.alert("No se pudo conectar", msg);
     } finally {
       setTesting(false);
     }
   };
 
+  var c = theme.colors;
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Conectar tu tienda</Text>
-      <Text style={styles.subtitle}>
-        Genera tus claves en WooCommerce › Ajustes › Avanzado › API REST,
-        con permisos de Lectura/Escritura.
-      </Text>
+    <ScrollView
+      contentContainerStyle={[styles.container, { backgroundColor: c.background }]}
+    >
+      <Text style={[styles.title, { color: c.text }]}>Ajustes</Text>
 
-      <Text style={styles.label}>URL de tu sitio</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="https://mitienda.com"
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={siteUrl}
-        onChangeText={setSiteUrl}
-      />
+      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Apariencia</Text>
 
-      <Text style={styles.label}>Consumer Key</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="ck_xxxxxxxxxxxxxxxx"
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={consumerKey}
-        onChangeText={setConsumerKey}
-      />
+        <View style={styles.themeRow}>
+          <Text style={[styles.themeLabel, { color: c.text }]}>Modo oscuro</Text>
+          <Switch
+            value={isDark}
+            onValueChange={toggleTheme}
+            trackColor={{ false: c.border, true: c.primary }}
+            thumbColor="#fff"
+          />
+        </View>
 
-      <Text style={styles.label}>Consumer Secret</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="cs_xxxxxxxxxxxxxxxx"
-        autoCapitalize="none"
-        autoCorrect={false}
-        secureTextEntry
-        value={consumerSecret}
-        onChangeText={setConsumerSecret}
-      />
+        <Text style={[styles.themeModeLabel, { color: c.textSecondary }]}>
+          Tema actual
+        </Text>
+        <View style={styles.themeModeRow}>
+          {["light", "dark", "system"].map(function(mode) {
+            var labels = { light: "Claro", dark: "Oscuro", system: "Sistema" };
+            var icons = { light: "☀️", dark: "🌙", system: "📱" };
+            return (
+              <TouchableOpacity
+                key={mode}
+                style={[
+                  styles.themeModeBtn,
+                  {
+                    backgroundColor: themeMode === mode ? c.primary : c.surface,
+                    borderColor: themeMode === mode ? c.primary : c.border,
+                  },
+                ]}
+                onPress={function() { setThemeMode(mode); }}
+              >
+                <Text style={styles.themeModeBtnIcon}>{icons[mode]}</Text>
+                <Text style={[
+                  styles.themeModeBtnText,
+                  { color: themeMode === mode ?             >
+                <Text style={styles.themeModeBtnIcon}>{icons[mode]}</Text>
+                <Te  </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
 
-      <Button
-        title={testing ? "Probando..." : "Probar conexión"}
-        onPress={handleTest}
-        variant="secondary"
-        disabled={testing}
-      />
-      <View style={{ height: 12 }} />
-      <Button
-        title={loading ? "Guardando..." : "Guardar y continuar"}
-        onPress={handleSave}
-        disabled={loading}
-      />
-      {(loading || testing) && (
-        <ActivityIndicator style={{ marginTop: 16 }} />
-      )}
+      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Conexion WooCommerce</Text>
+        <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+          Genera tus claves en WooCommerce › Ajustes › Avanzado › API REST
+        </Text>
+
+        <Text style={[styles.label, { color: c.text }]}>URL de tu sitio</Text>
+        <TextInput
+          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          placeholder="https://mitienda.com"
+          placeholderTextColor={c.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={siteUrl}
+          onChangeText={setSiteUrl}
+        />
+
+        <Text style={[styles.label, { color: c.text }]}>Consumer Key</Text>
+        <TextInput
+          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          placeholder="ck_xxxxxxxxxxxxxxxx"
+          placeholderTextColor={c.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={consumerKey}
+          onChangeText={setConsumerKey}
+        />
+
+        <Text style={[styles.label, { color: c.text }]}>Consumer Secret</Text>
+        <TextInput
+          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          placeholder="cs_xxxxxxxxxxxxxxxx"
+          placeholderTextColor={c.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          value={consumerSecret}
+          onChangeText={setConsumerSecret}
+        />
+
+        <Button
+          title={testing ? "Probando..." : "Probar conexion"}
+          onPress={handleTest}
+          variant="secondary"
+          disabled={testing}
+        />
+        <View style={{ height: 12 }} />
+        <Button
+          title={loading ? "Guardando..." : "Guardar y continuar"}
+          onPress={handleSave}
+          disabled={loading}
+        />
+        {(loading || testing) ? (
+          <ActivityIndicator style={{ marginTop: 16 }} />
+        ) : null}
+      </View>
+
+      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Acerca de</Text>
+        <Text style={[styles.aboutText, { color: c.textSecondary }]}>
+          Mi Tienda App v1.0.0
+        </Text>
+        <Text style={[styles.aboutText, { color: c.textSecondary }]}>
+          Gestiona tu tienda WooCommerce con SEO inteligente
+        </Text>
+      </View>
+
+      <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+var styles = StyleSheet.create({
   container: {
     padding: 20,
     paddingTop: 60,
-    backgroundColor: "#F6F7FB",
     flexGrow: 1,
   },
   title: {
     fontSize: 24,
-    fontWeight: "700",
-    color: "#1F2A44",
-    marginBottom: 6,
+    fontWeight: "800",
+    marginBottom: 20,
+  },
+  section: {
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 12,
   },
   subtitle: {
     fontSize: 13,
-    color: "#5B6472",
-    marginBottom: 24,
+    marginBottom: 16,
     lineHeight: 18,
   },
   label: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#1F2A44",
     marginBottom: 6,
     marginTop: 12,
   },
   input: {
-    backgroundColor: "#fff",
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E1E4EB",
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
+    marginBottom: 4,
+  },
+  themeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  themeLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  themeModeLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 8,
+    textTransform: "uppercase",
+  },
+  themeModeRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  themeModeBtn: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 10,
+    alignItems: "center",
+    gap: 4,
+  },
+  themeModeBtnIcon: {
+    fontSize: 18,
+  },
+  themeModeBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  aboutText: {
+    fontSize: 13,
+    marginBottom: 4,
   },
 });
