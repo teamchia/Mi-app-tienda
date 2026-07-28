@@ -30,6 +30,7 @@ import {
   getFocusKeyword,
 } from "../seo/seoChecker";
 import { Button } from "../components/Button";
+import { SeoSuggestions } from "../components/SeoSuggestions";
 import { SeoBadge } from "../components/SeoBadge";
 
 const STATUS_COLOR = {
@@ -586,6 +587,19 @@ export default function ProductFormScreen({ route, navigation }) {
           </View>
         ))}
       </View>
+      
+      {/* Sugerencias SEO con IA */}
+<SeoSuggestions
+  productName={name}
+  category={
+    categories.find((c) => selectedCategoryIds.includes(c.id))?.name || ""
+  }
+  keyword={focusKeyword}
+  onSelectTitle={(title) => setName(title)}
+  onSelectMetaDescription={(meta) => setShortDescription(meta)}
+  onSelectKeyword={(kw) => setFocusKeyword(kw)}
+  onSelectDescription={(desc) => setDescription(desc)}
+/>
 
       {/* Variaciones */}
       {productType === "variable" && (
