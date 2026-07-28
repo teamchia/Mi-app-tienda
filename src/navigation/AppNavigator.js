@@ -12,6 +12,7 @@ import ProductFormScreen from "../screens/ProductFormScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import CategoriesScreen from "../screens/CategoriesScreen";
 import BulkEditScreen from "../screens/BulkEditScreen";
+import SearchScreen from "../screens/SearchScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -92,6 +93,16 @@ function TabNavigator() {
           tabBarLabel: "En lote",
           tabBarIcon: function({ color }) {
             return <TabIcon icon="📋" color={color} />;
+          },
+        }}
+      />
+      <Tab.Screen
+        name="Search"
+        component={SearchScreen}
+        options={{
+          tabBarLabel: "Buscar",
+          tabBarIcon: function({ color }) {
+            return <TabIcon icon="🔍" color={color} />;
           },
         }}
       />
