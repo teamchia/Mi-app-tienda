@@ -22,6 +22,7 @@ import {
   createVariation,
   updateVariation,
   deleteVariation,
+  duplicateProduct,
 } from "../api/woocommerce";
 import {
   analyzeSeo,
@@ -32,58 +33,101 @@ import { Button } from "../components/Button";
 import { SeoBadge } from "../components/SeoBadge";
 import { SeoSuggestions } from "../components/SeoSuggestions";
 
-const STATUS_COLOR = {
+var STATUS_COLOR = {
   ok: "#1E8A4C",
   warning: "#B5790A",
   error: "#C0392B",
 };
-const STATUS_ICON = { ok: "✓", warning: "!", error: "✕" };
-const MAX_IMAGES = 4;
+var STATUS_ICON = { ok: "✓", warning: "!", error: "✕" };
+var MAX_IMAGES = 4;
 
 export default function ProductFormScreen({ route, navigation }) {
-  const { productId } = route.params || {};
-  const isEditing = Boolean(productId);
+  var params = route.params || {};
+  var productId = params.productId;
+  var isEditing = Boolean(productId);
 
-  const [loading, setLoading] = useState(isEditing);
-  const [saving, setSaving] = useState(false);
-  const [categories, setCategories] = useState([]);
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [shortDescription, setShortDescription] = useState("");
-  const [description, setDescription] = useState("");
-  const [focusKeyword, setFocusKeyword] = useState("");
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
-  const [productType, setProductType] = useState("simple");
-  const [images, setImages] = useState([]);
-  const [imageUploading, setImageUploading] = useState(false);
-  const [variations, setVariations] = useState([]);
-  const [attributes, setAttributes] = useState([]);
-  const [savingVariation, setSavingVariation] = useState(false);
+  var loading_state = useState(isEditing);
+  var loading = loading_state[0];
+  var setLoading = loading_state[1];
 
-  useEffect(() => {
-    (async () => {
+  var saving_state = useState(false);
+  var saving = saving_state[0];
+  var setSaving = saving_state[1];
+
+  var categories_state = useState([]);
+  var categories = categories_state[0];
+  var setCategories = categories_state[1];
+
+  var name_state = useState("");
+  var name = name_state[0];
+  var setName = name_state[1];
+
+  var price_state = useState("");
+  var price = price_state[0];
+  var setPrice = price_state[1];
+
+  var shortDescription_state = useState("");
+  var shortDescription = shortDescription_state[0];
+  var setShortDescription = shortDescription_state[1];
+
+  var description_state = useState("");
+  var description = description_state[0];
+  var setDescription = description_state[1];
+
+  var focusKeyword_state = useState("");
+  var focusKeyword = focusKeyword_state[0];
+  var setFocusKeyword = focusKeyword_state[1];
+
+  var selectedCategoryIds_state = useState([]);
+  var selectedCategoryIds = selectedCategoryIds_state[0];
+  var setSelectedCategoryIds = selectedCategoryIds_state[1];
+
+  var productType_state = useState("simple");
+  var productType = productType_state[0];
+  var setProductType = productType_state[1];
+
+  var images_state = useState([]);
+  var images = images_state[0];
+  var setImages = images_state[1];
+
+  var imageUploading_state = useState(false);
+  var imageUploading = imageUploading_state[0];
+  var setImageUploading = imageUploading_state[1];
+
+  var variations_state = useState([]);
+  var variations = variations_state[0];
+  var setVariations = variations_state[1];
+
+  var attributes_state = useState([]);
+  var attributes = attributes_state[0];
+  var setAttributes = attributes_state[1];
+
+  var savingVariation_state = useState(false);
+  var savingVariation = savingVariation_state[0];
+  var setSavingVariation = savingVariation_state[1];
+
+  useEffect(function() {
+    (async function() {
       try {
-        const cats = await fetchCategories();
+        var cats = await fetchCategories();
         setCategories(cats);
         if (isEditing) {
-          const p = await fetchProduct(productId);
+          var p = await fetchProduct(productId);
           setName(p.name || "");
           setPrice(p.regular_price || p.price || "");
           setShortDescription(stripHtml(p.short_description || ""));
           setDescription(stripHtml(p.description || ""));
           setFocusKeyword(getFocusKeyword(p));
-          setSelectedCategoryIds((p.categories || []).map((c) => c.id));
+          setSelectedCategoryIds((p.categories || []).map(function(c) { return c.id; }));
           setProductType(p.type || "simple");
           setImages(
-            (p.images || []).slice(0, MAX_IMAGES).map((img) => ({
-              src: img.src,
-              alt: img.alt || "",
-              uploaded: true,
-            }))
+            (p.images || []).slice(0, MAX_IMAGES).map(function(img) {
+              return { src: img.src, alt: img.alt || "", uploaded: true };
+            })
           );
           setAttributes(p.attributes || []);
           if (p.type === "variable") {
-            const vars = await fetchVariations(productId);
+            var vars = await fetchVariations(productId);
             setVariations(vars);
           }
         }
@@ -95,40 +139,36 @@ export default function ProductFormScreen({ route, navigation }) {
     })();
   }, [productId]);
 
-  const draftProduct = useMemo(
-    () => ({
-      name,
+  var draftProduct = useMemo(function() {
+    return {
+      name: name,
       short_description: shortDescription,
-      description,
+      description: description,
       slug: slugify(name),
-      images: images.map((img) => ({ src: img.src, alt: img.alt })),
+      images: images.map(function(img) { return { src: img.src, alt: img.alt }; }),
       meta_data: [{ key: FOCUS_KEYWORD_META_KEY, value: focusKeyword }],
-    }),
-    [name, shortDescription, description, focusKeyword, images]
-  );
+    };
+  }, [name, shortDescription, description, focusKeyword, images]);
 
-  const seo = analyzeSeo(draftProduct);
+  var seo = analyzeSeo(draftProduct);
 
-  const pickImage = async (useCamera = false) => {
+  var pickImage = async function(useCamera) {
     if (images.length >= MAX_IMAGES) {
       Alert.alert("Limite alcanzado", "Maximo " + MAX_IMAGES + " imagenes por producto.");
       return;
     }
     try {
-      let result;
+      var result;
       if (useCamera) {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync();
-        if (status !== "granted") {
+        var camPerm = await ImagePicker.requestCameraPermissionsAsync();
+        if (camPerm.status !== "granted") {
           Alert.alert("Permiso denegado", "Necesitamos acceso a tu camara.");
           return;
         }
-        result = await ImagePicker.launchCameraAsync({
-          allowsEditing: true,
-          quality: 0.8,
-        });
+        result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.8 });
       } else {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== "granted") {
+        var libPerm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (libPerm.status !== "granted") {
           Alert.alert("Permiso denegado", "Necesitamos acceso a tu galeria.");
           return;
         }
@@ -139,13 +179,12 @@ export default function ProductFormScreen({ route, navigation }) {
         });
       }
       if (result.canceled) return;
-      const localUri = result.assets[0].uri;
+      var localUri = result.assets[0].uri;
       setImageUploading(true);
-      const uploaded = await uploadImage(localUri);
-      setImages((prev) => [
-        ...prev,
-        { src: uploaded.src, alt: uploaded.alt || "", uploaded: true },
-      ]);
+      var uploaded = await uploadImage(localUri);
+      setImages(function(prev) {
+        return [...prev, { src: uploaded.src, alt: uploaded.alt || "", uploaded: true }];
+      });
       Alert.alert("Imagen subida", "La imagen se agrego correctamente.");
     } catch (e) {
       Alert.alert("Error al subir imagen", e.message || "Intenta de nuevo.");
@@ -154,7 +193,7 @@ export default function ProductFormScreen({ route, navigation }) {
     }
   };
 
-    var moveImageUp = function(index) {
+  var moveImageUp = function(index) {
     if (index === 0) return;
     setImages(function(prev) {
       var newArr = prev.slice();
@@ -187,74 +226,84 @@ export default function ProductFormScreen({ route, navigation }) {
     Alert.alert("Imagen principal", "Esta imagen ahora es la principal.");
   };
 
-  const removeImage = (index) => {
+  var removeImage = function(index) {
     Alert.alert("Eliminar imagen", "Quieres eliminar esta imagen?", [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Eliminar",
         style: "destructive",
-        onPress: () => {
-          setImages((prev) => prev.filter((_, i) => i !== index));
+        onPress: function() {
+          setImages(function(prev) { return prev.filter(function(_, i) { return i !== index; }); });
         },
       },
     ]);
   };
 
-  const updateImageAlt = (index, alt) => {
-    setImages((prev) =>
-      prev.map((img, i) => (i === index ? { ...img, alt } : img))
-    );
+  var updateImageAlt = function(index, alt) {
+    setImages(function(prev) {
+      return prev.map(function(img, i) {
+        if (i === index) return Object.assign({}, img, { alt: alt });
+        return img;
+      });
+    });
   };
 
-  const toggleCategory = (id) => {
-    setSelectedCategoryIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+  var toggleCategory = function(id) {
+    setSelectedCategoryIds(function(prev) {
+      if (prev.includes(id)) return prev.filter(function(x) { return x !== id; });
+      return [...prev, id];
+    });
   };
 
-  const addVariation = () => {
-    setVariations((prev) => [
-      ...prev,
-      {
-        id: null,
-        isNew: true,
-        regular_price: "",
-        stock_quantity: "",
-        sku: "",
-        attributes: attributes.map((a) => ({
-          id: a.id,
-          name: a.name,
-          option: "",
-        })),
-      },
-    ]);
+  var addVariation = function() {
+    setVariations(function(prev) {
+      return [
+        ...prev,
+        {
+          id: null,
+          isNew: true,
+          regular_price: "",
+          stock_quantity: "",
+          sku: "",
+          attributes: attributes.map(function(a) {
+            return { id: a.id, name: a.name, option: "" };
+          }),
+        },
+      ];
+    });
   };
 
-  const updateVariationField = (index, field, value) => {
-    setVariations((prev) =>
-      prev.map((v, i) => (i === index ? { ...v, [field]: value } : v))
-    );
+  var updateVariationField = function(index, field, value) {
+    setVariations(function(prev) {
+      return prev.map(function(v, i) {
+        if (i !== index) return v;
+        var updated = Object.assign({}, v);
+        updated[field] = value;
+        return updated;
+      });
+    });
   };
 
-  const updateVariationAttribute = (varIndex, attrIndex, value) => {
-    setVariations((prev) =>
-      prev.map((v, i) => {
+  var updateVariationAttribute = function(varIndex, attrIndex, value) {
+    setVariations(function(prev) {
+      return prev.map(function(v, i) {
         if (i !== varIndex) return v;
-        const newAttrs = v.attributes.map((a, j) =>
-          j === attrIndex ? { ...a, option: value } : a
-        );
-        return { ...v, attributes: newAttrs };
-      })
-    );
+        var newAttrs = v.attributes.map(function(a, j) {
+          if (j !== attrIndex) return a;
+          return Object.assign({}, a, { option: value });
+        });
+        return Object.assign({}, v, { attributes: newAttrs });
+      });
+    });
   };
 
-  const addAttribute = () => {
+  var addAttribute = function() {
     Alert.prompt(
       "Nuevo atributo",
       "Nombre del atributo (ej: Talla, Color)",
-      (attrName) => {
+      function(attrName) {
         if (!attrName || !attrName.trim()) return;
-        const newAttr = {
+        var newAttr = {
           id: Date.now(),
           name: attrName.trim(),
           options: [],
@@ -262,29 +311,27 @@ export default function ProductFormScreen({ route, navigation }) {
           visible: true,
           isNew: true,
         };
-        setAttributes((prev) => [...prev, newAttr]);
-        setVariations((prev) =>
-          prev.map((v) => ({
-            ...v,
-            attributes: [
-              ...v.attributes,
-              { id: newAttr.id, name: newAttr.name, option: "" },
-            ],
-          }))
-        );
+        setAttributes(function(prev) { return [...prev, newAttr]; });
+        setVariations(function(prev) {
+          return prev.map(function(v) {
+            return Object.assign({}, v, {
+              attributes: [...v.attributes, { id: newAttr.id, name: newAttr.name, option: "" }],
+            });
+          });
+        });
       },
       "plain-text"
     );
   };
 
-  const removeVariation = (index) => {
+  var removeVariation = function(index) {
     Alert.alert("Eliminar variacion", "Quieres eliminar esta variacion?", [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Eliminar",
         style: "destructive",
-        onPress: async () => {
-          const variation = variations[index];
+        onPress: async function() {
+          var variation = variations[index];
           if (variation.id && isEditing) {
             try {
               await deleteVariation(productId, variation.id);
@@ -293,60 +340,97 @@ export default function ProductFormScreen({ route, navigation }) {
               return;
             }
           }
-          setVariations((prev) => prev.filter((_, i) => i !== index));
+          setVariations(function(prev) { return prev.filter(function(_, i) { return i !== index; }); });
         },
       },
     ]);
   };
 
-  const handleSave = async () => {
+  var handleDuplicate = async function() {
+    Alert.alert(
+      "Duplicar producto",
+      "Se creara una copia de este producto como borrador. Continuar?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Duplicar",
+          onPress: async function() {
+            try {
+              var copy = await duplicateProduct(productId);
+              Alert.alert(
+                "Producto duplicado",
+                "Se creo una copia como borrador.",
+                [
+                  {
+                    text: "Editar copia",
+                    onPress: function() {
+                      navigation.replace("ProductForm", { productId: copy.id });
+                    },
+                  },
+                  { text: "Cerrar", style: "cancel" },
+                ]
+              );
+            } catch (e) {
+              Alert.alert("Error", "No se pudo duplicar el producto.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  var handleSave = async function() {
     if (!name.trim()) {
       Alert.alert("Falta el nombre", "El producto necesita un nombre.");
       return;
     }
     setSaving(true);
     try {
-      const payload = {
-        name,
+      var payload = {
+        name: name,
         type: productType,
         regular_price: productType === "simple" ? String(price) : undefined,
         short_description: shortDescription,
-        description,
-        categories: selectedCategoryIds.map((id) => ({ id })),
-        images: images.map((img) => ({ src: img.src, alt: img.alt })),
+        description: description,
+        categories: selectedCategoryIds.map(function(id) { return { id: id }; }),
+        images: images.map(function(img) { return { src: img.src, alt: img.alt }; }),
         meta_data: [{ key: FOCUS_KEYWORD_META_KEY, value: focusKeyword }],
-        attributes: attributes.map((a) => ({
-          id: a.isNew ? undefined : a.id,
-          name: a.name,
-          variation: true,
-          visible: true,
-          options: variations
-            .map((v) => v.attributes.find((x) => x.name === a.name) && v.attributes.find((x) => x.name === a.name).option)
-            .filter(Boolean),
-        })),
+        attributes: attributes.map(function(a) {
+          return {
+            id: a.isNew ? undefined : a.id,
+            name: a.name,
+            variation: true,
+            visible: true,
+            options: variations
+              .map(function(v) {
+                var found = v.attributes.find(function(x) { return x.name === a.name; });
+                return found ? found.option : null;
+              })
+              .filter(Boolean),
+          };
+        }),
       };
 
-      let savedProductId = productId;
+      var savedProductId = productId;
 
       if (isEditing) {
         await updateProduct(productId, payload);
       } else {
-        const created = await createProduct(payload);
+        var created = await createProduct(payload);
         savedProductId = created.id;
       }
 
       if (productType === "variable" && savedProductId) {
         setSavingVariation(true);
-        for (const variation of variations) {
-          const varPayload = {
+        for (var vi = 0; vi < variations.length; vi++) {
+          var variation = variations[vi];
+          var varPayload = {
             regular_price: String(variation.regular_price || ""),
             stock_quantity: variation.stock_quantity ? Number(variation.stock_quantity) : undefined,
             sku: variation.sku || "",
-            attributes: variation.attributes.map((a) => ({
-              id: a.id,
-              name: a.name,
-              option: a.option,
-            })),
+            attributes: variation.attributes.map(function(a) {
+              return { id: a.id, name: a.name, option: a.option };
+            }),
           };
           if (variation.id && !variation.isNew) {
             await updateVariation(savedProductId, variation.id, varPayload);
@@ -360,17 +444,20 @@ export default function ProductFormScreen({ route, navigation }) {
       Alert.alert("Guardado", "El producto se sincronizo con tu tienda.");
       navigation.goBack();
     } catch (e) {
-      Alert.alert(
-        "Error al guardar",
-        (e.response && e.response.data && e.response.data.message) || e.message || "Intenta de nuevo."
-      );
+      var errMsg = "Intenta de nuevo.";
+      if (e.response && e.response.data && e.response.data.message) {
+        errMsg = e.response.data.message;
+      } else if (e.message) {
+        errMsg = e.message;
+      }
+      Alert.alert("Error al guardar", errMsg);
     } finally {
       setSaving(false);
       setSavingVariation(false);
     }
   };
 
-  const handleDelete = () => {
+  var handleDelete = function() {
     Alert.alert(
       "Eliminar producto",
       "Seguro que quieres eliminarlo de tu tienda?",
@@ -379,7 +466,7 @@ export default function ProductFormScreen({ route, navigation }) {
         {
           text: "Eliminar",
           style: "destructive",
-          onPress: async () => {
+          onPress: async function() {
             try {
               await deleteProduct(productId);
               navigation.goBack();
@@ -409,17 +496,19 @@ export default function ProductFormScreen({ route, navigation }) {
 
       <Field label="Tipo de producto">
         <View style={styles.chipsRow}>
-          {["simple", "variable"].map((type) => (
-            <TouchableOpacity
-              key={type}
-              style={[styles.chip, productType === type && styles.chipSelected]}
-              onPress={() => setProductType(type)}
-            >
-              <Text style={[styles.chipText, productType === type && styles.chipTextSelected]}>
-                {type === "simple" ? "Simple" : "Variable"}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {["simple", "variable"].map(function(type) {
+            return (
+              <TouchableOpacity
+                key={type}
+                style={[styles.chip, productType === type && styles.chipSelected]}
+                onPress={function() { setProductType(type); }}
+              >
+                <Text style={[styles.chipText, productType === type && styles.chipTextSelected]}>
+                  {type === "simple" ? "Simple" : "Variable"}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </Field>
 
@@ -446,13 +535,13 @@ export default function ProductFormScreen({ route, navigation }) {
 
       <Field label="Categorias">
         <View style={styles.chipsRow}>
-          {categories.map((cat) => {
-            const selected = selectedCategoryIds.includes(cat.id);
+          {categories.map(function(cat) {
+            var selected = selectedCategoryIds.includes(cat.id);
             return (
               <TouchableOpacity
                 key={cat.id}
                 style={[styles.chip, selected && styles.chipSelected]}
-                onPress={() => toggleCategory(cat.id)}
+                onPress={function() { toggleCategory(cat.id); }}
               >
                 <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
                   {cat.name}
@@ -465,59 +554,62 @@ export default function ProductFormScreen({ route, navigation }) {
 
       <Field label={"Imagenes del producto (" + images.length + "/" + MAX_IMAGES + ")"}>
         <View style={styles.imagesGrid}>
-          {images.map((img, index) => (
-            <View key={index} style={styles.imageWrapper}>
-              <Image
-                source={{ uri: img.src }}
-                style={styles.imageThumb}
-                resizeMode="cover"
-              />
-              {index === 0 && (
-                <View style={styles.mainBadge}>
-                  <Text style={styles.mainBadgeText}>Principal</Text>
+          {images.map(function(img, index) {
+            return (
+              <View key={index} style={styles.imageWrapper}>
+                <Image
+                  source={{ uri: img.src }}
+                  style={styles.imageThumb}
+                  resizeMode="cover"
+                />
+                {index === 0 ? (
+                  <View style={styles.mainBadge}>
+                    <Text style={styles.mainBadgeText}>Principal</Text>
+                  </View>
+                ) : null}
+                <View style={styles.imageActions}>
+                  {index !== 0 ? (
+                    <TouchableOpacity
+                      style={styles.imgActionBtn}
+                      onPress={function() { makeMainImage(index); }}
+                    >
+                      <Text style={styles.imgActionText}>★</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {index > 0 ? (
+                    <TouchableOpacity
+                      style={styles.imgActionBtn}
+                      onPress={function() { moveImageUp(index); }}
+                    >
+                      <Text style={styles.imgActionText}>▲</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {index < images.length - 1 ? (
+                    <TouchableOpacity
+                      style={styles.imgActionBtn}
+                      onPress={function() { moveImageDown(index); }}
+                    >
+                      <Text style={styles.imgActionText}>▼</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    style={[styles.imgActionBtn, { backgroundColor: "#C0392B" }]}
+                    onPress={function() { removeImage(index); }}
+                  >
+                    <Text style={[styles.imgActionText, { color: "#fff" }]}>X</Text>
+                  </TouchableOpacity>
                 </View>
-              )}
-                            <View style={styles.imageActions}>
-                {index !== 0 && (
-                  <TouchableOpacity
-                    style={styles.imgActionBtn}
-                    onPress={function() { makeMainImage(index); }}
-                  >
-                    <Text style={styles.imgActionText}>★</Text>
-                  </TouchableOpacity>
-                )}
-                {index > 0 && (
-                  <TouchableOpacity
-                    style={styles.imgActionBtn}
-                    onPress={function() { moveImageUp(index); }}
-                  >
-                    <Text style={styles.imgActionText}>▲</Text>
-                  </TouchableOpacity>
-                )}
-                {index < images.length - 1 && (
-                  <TouchableOpacity
-                    style={styles.imgActionBtn}
-                    onPress={function() { moveImageDown(index); }}
-                  >
-                    <Text style={styles.imgActionText}>▼</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={[styles.imgActionBtn, { backgroundColor: "#C0392B" }]}
-                  onPress={function() { removeImage(index); }}
-                >
-                  <Text style={[styles.imgActionText, { color: "#fff" }]}>X</Text>
-                </TouchableOpacity>
+                <TextInput
+                  style={styles.altInput}
+                  value={img.alt}
+                  onChangeText={function(val) { updateImageAlt(index, val); }}
+                  placeholder="Texto alt..."
+                  placeholderTextColor="#B8BEC9"
+                />
               </View>
-                style={styles.altInput}
-                value={img.alt}
-                onChangeText={(val) => updateImageAlt(index, val)}
-                placeholder="Texto alt..."
-                placeholderTextColor="#B8BEC9"
-              />
-            </View>
-          ))}
-          {images.length < MAX_IMAGES && (
+            );
+          })}
+          {images.length < MAX_IMAGES ? (
             <View style={styles.addImageWrapper}>
               {imageUploading ? (
                 <ActivityIndicator color="#1F2A44" />
@@ -525,14 +617,14 @@ export default function ProductFormScreen({ route, navigation }) {
                 <View style={styles.addImageBtns}>
                   <TouchableOpacity
                     style={styles.addImageBtn}
-                    onPress={() => pickImage(false)}
+                    onPress={function() { pickImage(false); }}
                   >
                     <Text style={styles.addImageIcon}>🖼</Text>
                     <Text style={styles.addImageText}>Galeria</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.addImageBtn}
-                    onPress={() => pickImage(true)}
+                    onPress={function() { pickImage(true); }}
                   >
                     <Text style={styles.addImageIcon}>📸</Text>
                     <Text style={styles.addImageText}>Camara</Text>
@@ -540,7 +632,7 @@ export default function ProductFormScreen({ route, navigation }) {
                 </View>
               )}
             </View>
-          )}
+          ) : null}
         </View>
       </Field>
 
@@ -553,8 +645,7 @@ export default function ProductFormScreen({ route, navigation }) {
           placeholder="120-160 caracteres"
         />
       </Field>
-
-      <Field label="Descripcion larga">
+<Field label="Descripcion larga">
         <TextInput
           style={[styles.input, styles.textArea, { minHeight: 120 }]}
           value={description}
@@ -575,12 +666,16 @@ export default function ProductFormScreen({ route, navigation }) {
 
       <SeoSuggestions
         productName={name}
-        category={categories.find((c) => selectedCategoryIds.includes(c.id)) ? categories.find((c) => selectedCategoryIds.includes(c.id)).name : ""}
+        category={
+          categories.find(function(c) { return selectedCategoryIds.includes(c.id); })
+? categories.find(function(c) { return selectedCategoryIds.includes(c.id); }).name
+            : ""
+        }
         keyword={focusKeyword}
-        onSelectTitle={(title) => setName(title)}
-        onSelectMetaDescription={(meta) => setShortDescription(meta)}
-        onSelectKeyword={(kw) => setFocusKeyword(kw)}
-        onSelectDescription={(desc) => setDescription(desc)}
+        onSelectTitle={function(title) { setName(title); }}
+        onSelectMetaDescription={function(meta) { setShortDescription(meta); }}
+        onSelectKeyword={function(kw) { setFocusKeyword(kw); }}
+        onSelectDescription={function(desc) { setDescription(desc); }}
       />
 
       <View style={styles.seoPanel}>
@@ -588,118 +683,141 @@ export default function ProductFormScreen({ route, navigation }) {
           <Text style={styles.seoPanelTitle}>Analisis SEO en vivo</Text>
           <SeoBadge score={seo.score} level={seo.level} />
         </View>
-        {seo.checks.map((c) => (
-          <View key={c.id} style={styles.checkRow}>
-            <Text style={[styles.checkIcon, { color: STATUS_COLOR[c.status] }]}>
-              {STATUS_ICON[c.status]}
-            </Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.checkLabel}>{c.label}</Text>
-              <Text style={styles.checkDetail}>{c.detail}</Text>
+        {seo.checks.map(function(c) {
+          return (
+            <View key={c.id} style=
+{styles.checkRow}>
+              <Text style={[styles.checkIcon, { color: STATUS_COLOR[c.status] }]}>
+                {STATUS_ICON[c.status]}
+              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.checkLabel}>{c.label}</Text>
+                <Text style={styles.checkDetail}>{c.detail}</Text>
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
-      {productType === "variable" && (
+      {productType === "variable" ? (
         <View style={styles.variationsPanel}>
           <Text style={styles.variationsTitle}>Variaciones</Text>
           <View style={styles.attributesRow}>
-            {attributes.map((attr) => (
-              <View key={attr.id} style={styles.attributeBadge}>
-                <Text style={styles.attributeText}>{attr.name}</Text>
-              </View>
-            ))}
+            {attributes.map(function(attr) {
+              return (
+<View key={attr.id} style={styles.attributeBadge}>
+                  <Text style={styles.attributeText}>{attr.name}</Text>
+                </View>
+              );
+            })}
             <TouchableOpacity style={styles.addAttrBtn} onPress={addAttribute}>
               <Text style={styles.addAttrText}>+ Atributo</Text>
             </TouchableOpacity>
           </View>
-          {variations.map((variation, varIndex) => (
-            <View key={varIndex} style={styles.variationCard}>
-              <View style={styles.variationHeader}>
-                <Text style={styles.variationTitle}>Variacion {varIndex + 1}</Text>
-                <TouchableOpacity onPress={() => removeVariation(varIndex)}>
-                  <Text style={styles.removeVariationText}>Eliminar</Text>
-                </TouchableOpacity>
-              </View>
-              {variation.attributes.map((attr, attrIndex) => (
-                <View key={attrIndex} style={styles.variationField}>
-                  <Text style={styles.variationFieldLabel}>{attr.name}</Text>
+          {variations.map(function(variation, varIndex) {
+            return (
+              <View key={varIndex} style={styles.variationCard}>
+                <View style={styles.variationHeader}>
+                  <Text style={styles.variationTitle}>
+{"Variacion " + (varIndex + 1)}
+                  </Text>
+                  <TouchableOpacity onPress={function() { removeVariation(varIndex); }}>
+                    <Text style={styles.removeVariationText}>Eliminar</Text>
+                  </TouchableOpacity>
+                </View>
+                {variation.attributes.map(function(attr, attrIndex) {
+                  return (
+                    <View key={attrIndex} style={styles.variationField}>
+                      <Text style={styles.variationFieldLabel}>{attr.name}</Text>
+                      <TextInput
+                        style={styles.variationInput}
+                        value={attr.option}
+                        onChangeText={function(val) {
+                          updateVariationAttribute(varIndex, attrIndex, val);
+                        }}
+                        placeholder="Ej. Rojo"
+  />
+                    </View>
+                  );
+                })}
+                <View style={styles.variationField}>
+                  <Text style={styles.variationFieldLabel}>Precio</Text>
                   <TextInput
                     style={styles.variationInput}
-                    value={attr.option}
-                    onChangeText={(val) => updateVariationAttribute(varIndex, attrIndex, val)}
-                    placeholder="Ej. Rojo"
+                    value={String(variation.regular_price || "")}
+                    onChangeText={function(val) {
+                      updateVariationField(varIndex, "regular_price", val);
+                    }}
+                    placeholder="0.00"
+                    keyboardType="decimal-pad"
                   />
                 </View>
-              ))}
-              <View style={styles.variationField}>
-                <Text style={styles.variationFieldLabel}>Precio</Text>
-                <TextInput
-                  style={styles.variationInput}
-                  value={String(variation.regular_price || "")}
-                  onChangeText={(val) => updateVariationField(varIndex, "regular_price", val)}
-                  placeholder="0.00"
-                  keyboardType="decimal-pad"
-                />
+                <View style={styles.variationField}>
+<Text style={styles.variationFieldLabel}>Stock</Text>
+                  <TextInput
+                    style={styles.variationInput}
+                    value={String(variation.stock_quantity || "")}
+                    onChangeText={function(val) {
+                      updateVariationField(varIndex, "stock_quantity", val);
+                    }}
+                    placeholder="0"
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.variationField}>
+                  <Text style={styles.variationFieldLabel}>SKU</Text>
+                  <TextInput
+                    style={styles.variationInput}
+                    value={variation.sku || ""}
+                    onChangeText={function(val) {
+
+updateVariationField(varIndex, "sku", val);
+                    }}
+                    placeholder="Codigo unico"
+                    autoCapitalize="none"
+                  />
+                </View>
               </View>
-              <View style={styles.variationField}>
-                <Text style={styles.variationFieldLabel}>Stock</Text>
-                <TextInput
-                  style={styles.variationInput}
-                  value={String(variation.stock_quantity || "")}
-                  onChangeText={(val) => updateVariationField(varIndex, "stock_quantity", val)}
-                  placeholder="0"
-                  keyboardType="number-pad"
-                />
-              </View>
-              <View style={styles.variationField}>
-                <Text style={styles.variationFieldLabel}>SKU</Text>
-                <TextInput
-                  style={styles.variationInput}
-                  value={variation.sku || ""}
-                  onChangeText={(val) => updateVariationField(varIndex, "sku", val)}
-                  placeholder="Codigo unico"
-                  autoCapitalize="none"
-                />
-              </View>
-            </View>
-          ))}
+            );
+          })}
           <TouchableOpacity style={styles.addVariationBtn} onPress={addVariation}>
             <Text style={styles.addVariationText}>+ Agregar variacion</Text>
           </TouchableOpacity>
-          {savingVariation && (
+          {savingVariation ? (
             <View style={styles.savingRow}>
               <ActivityIndicator color="#1F2A44" size="small" />
               <Text style={styles.savingText}>Guardando variaciones...</Text>
             </View>
-          )}
+          ) : null}
         </View>
-      )}
-
-      <Button
+      ) : null}
+<Button
         title={saving ? "Guardando..." : "Guardar producto"}
-onPress={handleSave}
+        onPress={handleSave}
         disabled={saving}
       />
 
-      {isEditing && (
-        <TouchableOpacity onPress={handleDelete} style={{ marginTop: 16 }}>
-          <Text style={styles.deleteText}>Eliminar producto</Text>
-        </TouchableOpacity>
-      )}
+      {isEditing ? (
+        <View style={{ marginTop: 16, gap: 12 }}>
+          <TouchableOpacity style={styles.duplicateBtn} onPress={handleDuplicate}>
+            <Text style={styles.duplicateBtnText}>Duplicar producto</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleDelete}>
+            <Text style={styles.deleteText}>Eliminar producto</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
-
 function Field({ label, children }) {
   return (
     <View style={{ marginBottom: 16 }}>
       <Text style={styles.label}>{label}</Text>
       {children}
-</View>
+    </View>
   );
 }
 
@@ -718,13 +836,13 @@ function slugify(text) {
     .replace(/(^-|-$)/g, "");
 }
 
-const styles = StyleSheet.create({
+var styles = StyleSheet.create({
   container: {
     padding: 20,
     paddingTop: 60,
     backgroundColor: "#F6F7FB",
     flexGrow: 1,
-},
+  },
   center: {
     flex: 1,
     alignItems: "center",
@@ -743,7 +861,7 @@ const styles = StyleSheet.create({
     color: "#1F2A44",
     marginBottom: 6,
   },
-  input: {
+input: {
     backgroundColor: "#fff",
     borderRadius: 10,
     borderWidth: 1,
@@ -751,7 +869,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-},
+  },
   textArea: { minHeight: 70, textAlignVertical: "top" },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
@@ -764,7 +882,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginBottom: 8,
   },
-  chipSelected: { backgroundColor: "#1F2A44", borderColor: "#1F2A44" },
+chipSelected: { backgroundColor: "#1F2A44", borderColor: "#1F2A44" },
   chipText: { fontSize: 13, color: "#1F2A44", fontWeight: "600" },
   chipTextSelected: { color: "#fff" },
   imagesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -773,7 +891,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 120,
     borderRadius: 10,
-backgroundColor: "#F0F1F5",
+    backgroundColor: "#F0F1F5",
   },
   mainBadge: {
     position: "absolute",
@@ -784,7 +902,8 @@ backgroundColor: "#F0F1F5",
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-    imageActions: {
+mainBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  imageActions: {
     position: "absolute",
     top: 4,
     right: 4,
@@ -804,6 +923,17 @@ backgroundColor: "#F0F1F5",
     fontWeight: "700",
     color: "#1F2A44",
   },
+altInput: {
+    backgroundColor: "#fff",
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#E1E4EB",
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    fontSize: 11,
+    marginTop: 4,
+    color: "#1F2A44",
+  },
   addImageWrapper: {
     width: "47%",
     height: 120,
@@ -818,8 +948,8 @@ backgroundColor: "#F0F1F5",
     flexDirection: "row",
     gap: 8,
   },
-  addImageBtn: {
-alignItems: "center",
+addImageBtn: {
+    alignItems: "center",
     justifyContent: "center",
     padding: 8,
   },
@@ -844,8 +974,8 @@ alignItems: "center",
     alignItems: "center",
     marginBottom: 12,
   },
-  seoPanelTitle: { fontSize: 15, fontWeight: "800", color: "#1F2A44" },
-checkRow: {
+seoPanelTitle: { fontSize: 15, fontWeight: "800", color: "#1F2A44" },
+  checkRow: {
     flexDirection: "row",
     marginBottom: 10,
     alignItems: "flex-start",
@@ -867,9 +997,9 @@ checkRow: {
     color: "#1F2A44",
     marginBottom: 12,
   },
-  attributesRow: {
+attributesRow: {
     flexDirection: "row",
-flexWrap: "wrap",
+    flexWrap: "wrap",
     gap: 8,
     marginBottom: 16,
   },
@@ -886,14 +1016,14 @@ flexWrap: "wrap",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  addAttrText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+addAttrText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   variationCard: {
     backgroundColor: "#F6F7FB",
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-borderColor: "#E1E4EB",
+    borderColor: "#E1E4EB",
   },
   variationHeader: {
     flexDirection: "row",
@@ -910,7 +1040,7 @@ borderColor: "#E1E4EB",
     color: "#5B6472",
     marginBottom: 4,
   },
-  variationInput: {
+variationInput: {
     backgroundColor: "#fff",
     borderRadius: 8,
     borderWidth: 1,
@@ -918,7 +1048,7 @@ borderColor: "#E1E4EB",
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-},
+  },
   addVariationBtn: {
     borderWidth: 2,
     borderColor: "#1F2A44",
@@ -935,7 +1065,20 @@ borderColor: "#E1E4EB",
     gap: 8,
     marginTop: 12,
   },
-  savingText: { color: "#5B6472", fontSize: 13 },
+savingText: { color: "#5B6472", fontSize: 13 },
+  duplicateBtn: {
+    backgroundColor: "#F0F4FF",
+    borderRadius: 10,
+    padding: 14,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#1F2A44",
+  },
+  duplicateBtnText: {
+    color: "#1F2A44",
+    fontWeight: "700",
+    fontSize: 14,
+  },
   deleteText: {
     color: "#C0392B",
     textAlign: "center",
