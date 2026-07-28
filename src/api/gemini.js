@@ -4,7 +4,7 @@ const GEMINI_API_URL =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
 
 // Reemplaza con tu API Key de Gemini
-const GEMINI_API_KEY = "TU-API-KEY-AQUI";
+const GEMINI_API_KEY = "AQ.Ab8RN6J8w4tejnT1ISure2oF66Qpn--D9SPRcibCzv-Rftmh6A";
 
 async function askGemini(prompt) {
   const response = await axios.post(
