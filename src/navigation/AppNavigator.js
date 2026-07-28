@@ -13,6 +13,7 @@ import SettingsScreen from "../screens/SettingsScreen";
 import CategoriesScreen from "../screens/CategoriesScreen";
 import BulkEditScreen from "../screens/BulkEditScreen";
 import SearchScreen from "../screens/SearchScreen";
+import NotificationsScreen from "../screens/NotificationsScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -103,6 +104,16 @@ function TabNavigator() {
           tabBarLabel: "Buscar",
           tabBarIcon: function({ color }) {
             return <TabIcon icon="🔍" color={color} />;
+          },
+        }}
+      />
+      <Tab.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{
+          tabBarLabel: "Alertas",
+          tabBarIcon: function({ color }) {
+            return <TabIcon icon="🔔" color={color} />;
           },
         }}
       />
