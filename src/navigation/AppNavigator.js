@@ -10,6 +10,7 @@ import DashboardScreen from "../screens/DashboardScreen";
 import ProductsScreen from "../screens/ProductsScreen";
 import ProductFormScreen from "../screens/ProductFormScreen";
 import SettingsScreen from "../screens/SettingsScreen";
+import CategoriesScreen from "../screens/CategoriesScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -61,6 +62,16 @@ function TabNavigator() {
           tabBarIcon: ({ color }) => (
             <TabIcon icon="📦" color={color} />
           ),
+        }}
+      />
+      <Tab.Screen
+        name="Categories"
+        component={CategoriesScreen}
+        options={{
+          tabBarLabel: "Categorias",
+          tabBarIcon: function({ color }) {
+            return <TabIcon icon="📂" color={color} />;
+          },
         }}
       />
       <Tab.Screen
