@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,12 +7,17 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  AppState,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { fetchAllProducts, fetchCategories } from "../api/woocommerce";
 import { analyzeSeo } from "../seo/seoChecker";
 import { StatCard } from "../components/StatCard";
+import { SyncIndicator } from "../components/SyncIndicator";
 import { useTheme } from "../context/ThemeContext";
+import { syncData, getCachedData, needsSync } from "../api/syncService";
+
+var AUTO_SYNC_INTERVAL = 5 * 60 * 1000;
 
 export default function DashboardScreen({ navigation }) {
   var themeCtx = useTheme();
@@ -39,27 +44,51 @@ export default function DashboardScreen({ navigation }) {
   var recentProducts = recentProducts_state[0];
   var setRecentProducts = recentProducts_state[1];
 
+  var syncInterval = useRef(null);
+  var appState = useRef(AppState.currentState);
+
+  var processData = function(data) {
+    if (!data) return;
+    setStats(data.stats);
+    setCategories(data.categories);
+    setRecentProducts(data.products.slice(0, 5));
+  };
+
   var load = useCallback(async function() {
     try {
-      var products = await fetchAllProducts();
-      var cats = await fetchCategories();
+      var cached = await getCachedData();
+      if (cached) {
+        processData(cached);
+        setLoading(false);
+      }
 
-      var seoGood = 0;
-      var seoNeeds = 0;
-      var seoPoor = 0;
-
-      products.forEach(function(p) {
-        var level = analyzeSeo(p).level;
-        if (level === "good") seoGood++;
-        else if (level === "needs_work") seoNeeds++;
-        else seoPoor++;
-      });
-
-      setStats({ total: products.length, seoGood, seoNeeds, seoPoor });
-      setCategories(cats);
-      setRecentProducts(products.slice(0, 5));
+      var shouldSync = await needsSync();
+      if (shouldSync || !cached) {
+        var data = await syncData();
+        processData(data);
+      }
     } catch (e) {
-      console.log("Error cargando dashboard:", e.message);
+      try {
+        var products = await fetchAllProducts();
+        var cats = await fetchCategories();
+
+        var seoGood = 0;
+        var seoNeeds = 0;
+        var seoPoor = 0;
+
+        products.forEach(function(p) {
+          var level = analyzeSeo(p).level;
+          if (level === "good") seoGood++;
+          else if (level === "needs_work") seoNeeds++;
+          else seoPoor++;
+        });
+
+        setStats({ total: products.length, seoGood: seoGood, seoNeeds: seoNeeds, seoPoor: seoPoor });
+        setCategories(cats);
+        setRecentProducts(products.slice(0, 5));
+      } catch (err) {
+        console.log("Error cargando:", err.message);
+      }
     }
   }, []);
 
@@ -70,9 +99,37 @@ export default function DashboardScreen({ navigation }) {
     }, [load])
   );
 
+  useEffect(function() {
+    syncInterval.current = setInterval(function() {
+      syncData().then(function(data) {
+        processData(data);
+      }).catch(function() {});
+    }, AUTO_SYNC_INTERVAL);
+
+    var subscription = AppState.addEventListener("change", function(nextState) {
+      if (appState.current.match(/inactive|background/) && nextState === "active") {
+        load();
+      }
+      appState.current = nextState;
+    });
+
+    return function() {
+      if (syncInterval.current) clearInterval(syncInterval.current);
+      subscription.remove();
+    };
+  }, [load]);
+
   var onRefresh = function() {
     setRefreshing(true);
-    load().finally(function() { setRefreshing(false); });
+    syncData().then(function(data) {
+      processData(data);
+    }).catch(function() {}).finally(function() {
+      setRefreshing(false);
+    });
+  };
+
+  var handleSyncComplete = function(data) {
+    processData(data);
   };
 
   if (loading) {
@@ -101,6 +158,8 @@ export default function DashboardScreen({ navigation }) {
         </Text>
       </View>
 
+      <SyncIndicator onSyncComplete={handleSyncComplete} theme={theme} />
+
       <Text style={[styles.sectionTitle, { color: c.text }]}>Resumen</Text>
       <View style={styles.statsRow}>
         <StatCard label="Total" value={stats.total} accent={c.primary} theme={theme} />
@@ -117,7 +176,7 @@ export default function DashboardScreen({ navigation }) {
         style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.success }]}
         onPress={function() { navigation.navigate("Products", { filterSeoLevel: "good" }); }}
       >
-        <Text style={[styles.seoCardTitle, { color: c.text }]}>✓ SEO Completo</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>SEO Completo</Text>
         <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
           {stats.seoGood + " productos"}
         </Text>
@@ -127,7 +186,7 @@ export default function DashboardScreen({ navigation }) {
         style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.warning }]}
         onPress={function() { navigation.navigate("Products", { filterSeoLevel: "needs_work" }); }}
       >
-        <Text style={[styles.seoCardTitle, { color: c.text }]}>! SEO a medias</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>SEO a medias</Text>
         <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
           {stats.seoNeeds + " productos"}
         </Text>
@@ -137,7 +196,7 @@ export default function DashboardScreen({ navigation }) {
         style={[styles.seoCard, { backgroundColor: c.card, borderColor: c.borderLight, borderLeftColor: c.error }]}
         onPress={function() { navigation.navigate("Products", { filterSeoLevel: "poor" }); }}
       >
-        <Text style={[styles.seoCardTitle, { color: c.text }]}>✕ Falta SEO</Text>
+        <Text style={[styles.seoCardTitle, { color: c.text }]}>Falta SEO</Text>
         <Text style={[styles.seoCardCount, { color: c.textSecondary }]}>
           {stats.seoPoor + " productos"}
         </Text>
@@ -155,15 +214,12 @@ export default function DashboardScreen({ navigation }) {
               key={cat.id}
               style={[styles.categoryCard, { backgroundColor: c.card, borderColor: c.borderLight }]}
               onPress={function() {
-                navigation.navigate("Products", {
-                  categoryId: cat.id,
-                  categoryName: cat.name,
-                });
+                navigation.navigate("Products", { categoryId: cat.id, categoryName: cat.name });
               }}
             >
               <Text style={[styles.categoryName, { color: c.text }]}>{cat.name}</Text>
               <Text style={[styles.categoryCount, { color: c.textSecondary }]}>
-                {(cat.count || 0) + " productos →"}
+                {(cat.count || 0) + " productos"}
               </Text>
             </TouchableOpacity>
           );
@@ -173,16 +229,12 @@ export default function DashboardScreen({ navigation }) {
       <Text style={[styles.sectionTitle, { color: c.text }]}>Productos recientes</Text>
       {recentProducts.map(function(p) {
         var seoResult = analyzeSeo(p);
-        var score = seoResult.score;
-        var level = seoResult.level;
-        var levelColor = level === "good" ? c.success : level === "needs_work" ? c.warning : c.error;
+        var levelColor = seoResult.level === "good" ? c.success : seoResult.level === "needs_work" ? c.warning : c.error;
         return (
           <TouchableOpacity
             key={p.id}
             style={[styles.recentCard, { backgroundColor: c.card, borderColor: c.borderLight }]}
-            onPress={function() {
-              navigation.navigate("ProductForm", { productId: p.id });
-            }}
+            onPress={function() { navigation.navigate("ProductForm", { productId: p.id }); }}
           >
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={[styles.recentName, { color: c.text }]}>
@@ -193,7 +245,7 @@ export default function DashboardScreen({ navigation }) {
               </Text>
             </View>
             <View style={[styles.scoreBadge, { backgroundColor: levelColor }]}>
-              <Text style={styles.scoreText}>{score}</Text>
+              <Text style={styles.scoreText}>{seoResult.score}</Text>
             </View>
           </TouchableOpacity>
         );

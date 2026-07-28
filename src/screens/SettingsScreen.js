@@ -25,6 +25,7 @@ export default function SettingsScreen({ navigation }) {
   var toggleTheme = themeCtx.toggleTheme;
   var setThemeMode = themeCtx.setThemeMode;
   var themeMode = themeCtx.themeMode;
+  var c = theme.colors;
 
   var siteUrl_state = useState("");
   var siteUrl = siteUrl_state[0];
@@ -90,19 +91,35 @@ export default function SettingsScreen({ navigation }) {
     }
   };
 
-  var c = theme.colors;
+  var MODES = [
+    { key: "light", label: "Claro", icon: "☀️" },
+    { key: "dark", label: "Oscuro", icon: "🌙" },
+    { key: "system", label: "Sistema", icon: "📱" },
+  ];
 
   return (
     <ScrollView
-      contentContainerStyle={[styles.container, { backgroundColor: c.background }]}
+      contentContainerStyle={[
+        styles.container,
+        { backgroundColor: c.background },
+      ]}
     >
       <Text style={[styles.title, { color: c.text }]}>Ajustes</Text>
 
-      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
-        <Text style={[styles.sectionTitle, { color: c.text }]}>Apariencia</Text>
+      <View
+        style={[
+          styles.section,
+          { backgroundColor: c.card, borderColor: c.borderLight },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: c.text }]}>
+          Apariencia
+        </Text>
 
         <View style={styles.themeRow}>
-          <Text style={[styles.themeLabel, { color: c.text }]}>Modo oscuro</Text>
+          <Text style={[styles.themeLabel, { color: c.text }]}>
+            Modo oscuro
+          </Text>
           <Switch
             value={isDark}
             onValueChange={toggleTheme}
@@ -114,42 +131,62 @@ export default function SettingsScreen({ navigation }) {
         <Text style={[styles.themeModeLabel, { color: c.textSecondary }]}>
           Tema actual
         </Text>
+
         <View style={styles.themeModeRow}>
-          {["light", "dark", "system"].map(function(mode) {
-            var labels = { light: "Claro", dark: "Oscuro", system: "Sistema" };
-            var icons = { light: "☀️", dark: "🌙", system: "📱" };
+          {MODES.map(function(item) {
+            var isActive = themeMode === item.key;
             return (
               <TouchableOpacity
-                key={mode}
+                key={item.key}
                 style={[
                   styles.themeModeBtn,
                   {
-                    backgroundColor: themeMode === mode ? c.primary : c.surface,
-                    borderColor: themeMode === mode ? c.primary : c.border,
+                    backgroundColor: isActive ? c.primary : c.surface,
+                    borderColor: isActive ? c.primary : c.border,
                   },
                 ]}
-                onPress={function() { setThemeMode(mode); }}
+                onPress={function() {
+                  setThemeMode(item.key);
+                }}
               >
-                <Text style={styles.themeModeBtnIcon}>{icons[mode]}</Text>
-                <Text style={[
-                  styles.themeModeBtnText,
-                  { color: themeMode === mode ?             >
-                <Text style={styles.themeModeBtnIcon}>{icons[mode]}</Text>
-                <Te  </TouchableOpacity>
+                <Text style={styles.themeModeBtnIcon}>{item.icon}</Text>
+                <Text
+                  style={[
+                    styles.themeModeBtnText,
+                    { color: isActive ? "#fff" : c.text },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
             );
           })}
         </View>
       </View>
 
-      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
-        <Text style={[styles.sectionTitle, { color: c.text }]}>Conexion WooCommerce</Text>
+      <View
+        style={[
+          styles.section,
+          { backgroundColor: c.card, borderColor: c.borderLight },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: c.text }]}>
+          Conexion WooCommerce
+        </Text>
         <Text style={[styles.subtitle, { color: c.textSecondary }]}>
           Genera tus claves en WooCommerce › Ajustes › Avanzado › API REST
         </Text>
 
         <Text style={[styles.label, { color: c.text }]}>URL de tu sitio</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: c.inputBg,
+              borderColor: c.border,
+              color: c.text,
+            },
+          ]}
           placeholder="https://mitienda.com"
           placeholderTextColor={c.textMuted}
           autoCapitalize="none"
@@ -160,7 +197,14 @@ export default function SettingsScreen({ navigation }) {
 
         <Text style={[styles.label, { color: c.text }]}>Consumer Key</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: c.inputBg,
+              borderColor: c.border,
+              color: c.text,
+            },
+          ]}
           placeholder="ck_xxxxxxxxxxxxxxxx"
           placeholderTextColor={c.textMuted}
           autoCapitalize="none"
@@ -171,7 +215,14 @@ export default function SettingsScreen({ navigation }) {
 
         <Text style={[styles.label, { color: c.text }]}>Consumer Secret</Text>
         <TextInput
-          style={[styles.input, { backgroundColor: c.inputBg, borderColor: c.border, color: c.text }]}
+          style={[
+            styles.input,
+            {
+              backgroundColor: c.inputBg,
+              borderColor: c.border,
+              color: c.text,
+            },
+          ]}
           placeholder="cs_xxxxxxxxxxxxxxxx"
           placeholderTextColor={c.textMuted}
           autoCapitalize="none"
@@ -193,12 +244,17 @@ export default function SettingsScreen({ navigation }) {
           onPress={handleSave}
           disabled={loading}
         />
-        {(loading || testing) ? (
+        {loading || testing ? (
           <ActivityIndicator style={{ marginTop: 16 }} />
         ) : null}
       </View>
 
-      <View style={[styles.section, { backgroundColor: c.card, borderColor: c.borderLight }]}>
+      <View
+        style={[
+          styles.section,
+          { backgroundColor: c.card, borderColor: c.borderLight },
+        ]}
+      >
         <Text style={[styles.sectionTitle, { color: c.text }]}>Acerca de</Text>
         <Text style={[styles.aboutText, { color: c.textSecondary }]}>
           Mi Tienda App v1.0.0
