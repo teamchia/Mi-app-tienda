@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -25,7 +25,8 @@ export default function ProductsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const [sections, setSections] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
+  const [allCategories, setAllCategories] = useState([]);
 
   const getTitle = () => {
     if (categoryName) return categoryName;
@@ -36,64 +37,21 @@ export default function ProductsScreen({ route, navigation }) {
     return "Todos los productos";
   };
 
+  // Solo golpea la red (WooCommerce) al entrar a la pantalla o al hacer
+  // pull-to-refresh. Escribir en el buscador NO debe volver a descargar
+  // el catálogo completo: eso es lento y gasta datos con catálogos grandes.
   const load = useCallback(async () => {
     try {
       const [products, categories] = await Promise.all([
         fetchAllProducts(),
         fetchCategories(),
       ]);
-
-      let filtered = products;
-
-      if (categoryId) {
-        filtered = filtered.filter((p) =>
-          p.categories?.some((c) => c.id === categoryId)
-        );
-      }
-
-      if (filterSeoLevel) {
-        filtered = filtered.filter(
-          (p) => analyzeSeo(p).level === filterSeoLevel
-        );
-      }
-
-      if (filterMissingSeo) {
-        filtered = filtered.filter((p) => analyzeSeo(p).score < 50);
-      }
-
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        filtered = filtered.filter((p) =>
-          p.name?.toLowerCase().includes(q)
-        );
-      }
-
-      if (categoryId || filterSeoLevel || filterMissingSeo) {
-        setSections([{ title: getTitle(), data: filtered }]);
-      } else {
-        const grouped = categories
-          .map((cat) => ({
-            title: cat.name,
-            data: filtered.filter((p) =>
-              p.categories?.some((c) => c.id === cat.id)
-            ),
-          }))
-          .filter((s) => s.data.length > 0);
-
-        const uncategorized = filtered.filter(
-          (p) => !p.categories || p.categories.length === 0
-        );
-
-        if (uncategorized.length > 0) {
-          grouped.push({ title: "Sin categoría", data: uncategorized });
-        }
-
-        setSections(grouped);
-      }
+      setAllProducts(products);
+      setAllCategories(categories);
     } catch (e) {
       console.log("Error cargando productos:", e.message);
     }
-  }, [categoryId, categoryName, filterMissingSeo, filterSeoLevel, search]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -106,6 +64,62 @@ export default function ProductsScreen({ route, navigation }) {
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   };
+
+  // El filtrado (categoría, SEO, texto de búsqueda) se recalcula en memoria,
+  // sin volver a llamar a la API, cada vez que cambian los filtros o el texto.
+  const sections = useMemo(() => {
+    let filtered = allProducts;
+
+    if (categoryId) {
+      filtered = filtered.filter((p) =>
+        p.categories?.some((c) => c.id === categoryId)
+      );
+    }
+
+    if (filterSeoLevel) {
+      filtered = filtered.filter(
+        (p) => analyzeSeo(p).level === filterSeoLevel
+      );
+    }
+
+    if (filterMissingSeo) {
+      filtered = filtered.filter((p) => analyzeSeo(p).score < 50);
+    }
+
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter((p) => p.name?.toLowerCase().includes(q));
+    }
+
+    if (categoryId || filterSeoLevel || filterMissingSeo) {
+      return [{ title: getTitle(), data: filtered }];
+    }
+
+    const grouped = allCategories
+      .map((cat) => ({
+        title: cat.name,
+        data: filtered.filter((p) => p.categories?.some((c) => c.id === cat.id)),
+      }))
+      .filter((s) => s.data.length > 0);
+
+    const uncategorized = filtered.filter(
+      (p) => !p.categories || p.categories.length === 0
+    );
+
+    if (uncategorized.length > 0) {
+      grouped.push({ title: "Sin categoría", data: uncategorized });
+    }
+
+    return grouped;
+  }, [
+    allProducts,
+    allCategories,
+    categoryId,
+    categoryName,
+    filterMissingSeo,
+    filterSeoLevel,
+    search,
+  ]);
 
   return (
     <View style={styles.container}>

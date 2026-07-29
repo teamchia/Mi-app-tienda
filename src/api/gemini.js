@@ -2,9 +2,19 @@ import axios from "axios";
 
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
-const GEMINI_API_KEY = "AQ.Ab8RN6J8w4tejnT1ISure2oF66Qpn--D9SPRcibCzv-Rftmh6A";
+// La clave NUNCA debe escribirse aquí como texto literal: quedaría dentro
+// del APK y en el historial de GitHub, visible para cualquiera que lo revise.
+// Se lee de una variable de entorno (ver .env.example) que EAS/Expo inyecta
+// en tiempo de build y que .gitignore ya excluye del repositorio.
+const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
 async function askGemini(prompt) {
+  if (!GEMINI_API_KEY) {
+    throw new Error(
+      "Falta configurar EXPO_PUBLIC_GEMINI_API_KEY (revisa .env.example)."
+    );
+  }
+
   const response = await axios.post(
     GEMINI_API_URL + "?key=" + GEMINI_API_KEY,
     {

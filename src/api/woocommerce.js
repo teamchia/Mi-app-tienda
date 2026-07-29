@@ -1,6 +1,31 @@
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
 
+// React Native (Hermes) no incluye `btoa` de forma nativa, así que lo
+// implementamos manualmente en vez de depender de una función global
+// que no existe en el motor de la app y provocaría un crash al subir imágenes.
+const BASE64_CHARS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function encodeBase64(input) {
+  let output = "";
+  let i = 0;
+  while (i < input.length) {
+    const c1 = input.charCodeAt(i++) & 0xff;
+    const c2 = i < input.length ? input.charCodeAt(i++) & 0xff : NaN;
+    const c3 = i < input.length ? input.charCodeAt(i++) & 0xff : NaN;
+
+    const e1 = c1 >> 2;
+    const e2 = ((c1 & 3) << 4) | (isNaN(c2) ? 0 : c2 >> 4);
+    const e3 = isNaN(c2) ? 64 : ((c2 & 15) << 2) | (isNaN(c3) ? 0 : c3 >> 6);
+    const e4 = isNaN(c3) ? 64 : c3 & 63;
+
+    output +=
+      BASE64_CHARS[e1] + BASE64_CHARS[e2] + BASE64_CHARS[e3] + BASE64_CHARS[e4];
+  }
+  return output;
+}
+
 const KEY_URL = "wc_site_url";
 const KEY_CK = "wc_consumer_key";
 const KEY_CS = "wc_consumer_secret";
@@ -93,6 +118,33 @@ export async function updateProduct(id, payload) {
 export async function deleteProduct(id) {
   const api = await client();
   const { data } = await api.delete(`/products/${id}`, { params: { force: true } });
+  return data;
+}
+
+export async function duplicateProduct(id) {
+  const original = await fetchProduct(id);
+
+  // Quitamos campos que no se deben copiar (identificadores únicos, fechas, slug, etc.)
+  const {
+    id: _id,
+    slug: _slug,
+    permalink: _permalink,
+    date_created: _dc,
+    date_created_gmt: _dcg,
+    date_modified: _dm,
+    date_modified_gmt: _dmg,
+    sku: _sku,
+    ...rest
+  } = original;
+
+  const payload = {
+    ...rest,
+    name: `${original.name} (copia)`,
+    status: "draft",
+  };
+
+  const api = await client();
+  const { data } = await api.post("/products", payload);
   return data;
 }
 
@@ -195,7 +247,7 @@ export async function uploadImage(localUri) {
     type: mimeType,
   });
 
-  const credentials = btoa(`${consumerKey}:${consumerSecret}`);
+  const credentials = encodeBase64(`${consumerKey}:${consumerSecret}`);
 
   const response = await axios.post(
     `${siteUrl}/wp-json/wp/v2/media`,
