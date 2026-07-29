@@ -13,7 +13,7 @@ import {
   suggestMetaDescription,
   suggestKeywords,
   suggestDescription,
-} from "../api/gemini";
+} from "../api/ai";
 
 export function SeoSuggestions({
   productName,
@@ -68,10 +68,10 @@ export function SeoSuggestions({
       }
     } catch (e) {
       Alert.alert(
-        "Error con Gemini",
+        "Error con la IA",
         e?.response?.data?.error?.message ||
           e.message ||
-          "No se pudo conectar con Gemini. Verifica tu API Key."
+          "No se pudo conectar con el servicio de IA. Verifica tu API Key."
       );
     } finally {
       setLoading(false);
@@ -102,10 +102,10 @@ export function SeoSuggestions({
       setExpanded(true);
     } catch (e) {
       Alert.alert(
-        "Error con Gemini",
+        "Error con la IA",
         e?.response?.data?.error?.message ||
           e.message ||
-          "No se pudo conectar con Gemini."
+          "No se pudo conectar con el servicio de IA."
       );
     } finally {
       setLoading(false);
