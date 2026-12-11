@@ -11,7 +11,7 @@ const VIEWS = [
   "top-down slight high-angle commercial catalog shot",
 ];
 
-// Obtener la clave API de Google guardada en Ajustes
+// Obtener la clave de Google guardada en Ajustes
 async function getApiKey() {
   let key = null;
   try {
@@ -25,47 +25,61 @@ async function getApiKey() {
   }
 
   if (!key) {
-    throw new Error("No se encontró la clave de Google AI. Configúrala en la pestaña Ajustes.");
+    throw new Error("No se encontró la clave de Google AI. Configúrala en Ajustes.");
   }
   return key.trim();
 }
 
-// AUTO-DESCUBRIMIENTO: Pregunta a Google qué modelos están activos para tu cuenta
-async function getActiveGeminiModel(key) {
+// Obtener lista de modelos que SÍ aceptan imágenes (excluyendo modelos de voz/audio)
+async function getVisionModels(key) {
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
     const data = await res.json();
 
     if (!res.ok) {
-      throw new Error(data.error?.message || `Error verificando clave: ${res.status}`);
+      throw new Error(data.error?.message || `Error al listar modelos: ${res.status}`);
     }
 
-    const available = (data.models || []).filter((m) =>
-      m.supportedGenerationMethods?.includes("generateContent")
-    );
+    const blacklist = ["tts", "audio", "embed", "imagen", "search", "realtime"];
 
-    if (!available.length) {
-      throw new Error("Tu clave de Google AI no tiene modelos de texto activos. Revisa aistudio.google.com");
+    // Filtrar solo modelos que generan contenido y NO son de audio
+    const valid = (data.models || []).filter((m) => {
+      const name = m.name.toLowerCase();
+      const supportsGen = m.supportedGenerationMethods?.includes("generateContent");
+      const isBlacklisted = blacklist.some((term) => name.includes(term));
+      return supportsGen && !isBlacklisted && name.includes("gemini");
+    });
+
+    // Ordenar por prioridad de visión
+    const sorted = valid.sort((a, b) => {
+      const aName = a.name.toLowerCase();
+      const bName = b.name.toLowerCase();
+      if (aName.includes("gemini-2.0-flash")) return -1;
+      if (bName.includes("gemini-2.0-flash")) return 1;
+      if (aName.includes("gemini-1.5-flash")) return -1;
+      if (bName.includes("gemini-1.5-flash")) return 1;
+      return 0;
+    });
+
+    if (sorted.length > 0) {
+      return sorted.map((m) => m.name);
     }
-
-    // Prioridad: 2.0-flash -> 1.5-flash -> cualquier flash -> gemini-pro -> el primero disponible
-    const chosen =
-      available.find((m) => m.name.includes("gemini-2.0-flash")) ||
-      available.find((m) => m.name.includes("gemini-1.5-flash")) ||
-      available.find((m) => m.name.includes("flash")) ||
-      available.find((m) => m.name.includes("pro")) ||
-      available[0];
-
-    return chosen.name; // Viene en formato "models/gemini-..."
   } catch (err) {
-    console.log("Aviso al listar modelos, usando respaldo:", err.message);
-    return "models/gemini-1.5-flash";
+    console.log("Error consultando modelos:", err.message);
   }
+
+  // Lista de reserva segura si la consulta falla
+  return [
+    "models/gemini-2.0-flash",
+    "models/gemini-1.5-flash",
+    "models/gemini-1.5-flash-latest",
+    "models/gemini-pro-vision"
+  ];
 }
 
-// 1. Generar Ficha SEO y textos con el modelo activo de Google
+// 1. Generar Ficha SEO probando los modelos de visión
 async function generateText(name, photoBase64, key) {
-  const modelName = await getActiveGeminiModel(key);
+  const models = await getVisionModels(key);
 
   const prompt = `Actúa como un experto en E-commerce y SEO.
 Analiza la foto adjunta y el nombre base: "${name}".
@@ -77,47 +91,55 @@ Devuelve ÚNICAMENTE un JSON válido (sin formato markdown ni texto explicativo)
   "visual_prompt": "Clear and detailed physical visual description of this exact product in English for studio photography."
 }`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${key}`;
+  let lastError = null;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            { inlineData: { mimeType: "image/jpeg", data: photoBase64 } },
+  for (const modelName of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${key}`;
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: "image/jpeg", data: photoBase64 } },
+              ],
+            },
           ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-      },
-    }),
-  });
+          generationConfig: {
+            temperature: 0.3,
+          },
+        }),
+      });
 
-  const json = await res.json();
-  if (!res.ok) {
-    throw new Error(json.error?.message || `Error en Google (${modelName}): ${res.status}`);
+      const json = await res.json();
+
+      if (res.ok && json.candidates?.[0]?.content?.parts?.[0]?.text) {
+        const rawText = json.candidates[0].content.parts[0].text;
+        const cleanJson = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
+        const data = JSON.parse(cleanJson);
+
+        return {
+          title: (data.title || name).slice(0, 60),
+          short_description: data.short_description || "",
+          description: data.description || "",
+          visual_prompt: data.visual_prompt || name,
+        };
+      } else {
+        lastError = json.error?.message || `Error con ${modelName}`;
+      }
+    } catch (e) {
+      lastError = e.message;
+    }
   }
 
-  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error("Google no devolvió contenido para la ficha.");
-
-  // Limpiar posibles etiquetas de código markdown
-  const cleanJson = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
-  const data = JSON.parse(cleanJson);
-
-  return {
-    title: (data.title || name).slice(0, 60),
-    short_description: data.short_description || "",
-    description: data.description || "",
-    visual_prompt: data.visual_prompt || name,
-  };
+  throw new Error(`No se pudo procesar la foto con Google: ${lastError}`);
 }
 
-// 2. Generar imágenes en fondo blanco con Imagen 3
+// 2. Generar fotos en fondo blanco con Imagen 3
 async function generateImage(viewDesc, visualPrompt, index, key) {
   const fullPrompt = `Commercial e-commerce studio product photography of ${visualPrompt}, ${viewDesc}. Seamless pure solid white background (#FFFFFF), crisp studio lighting, soft subtle drop shadow underneath, 8k resolution, centered, professional catalog quality.`;
 
@@ -162,27 +184,27 @@ async function generateImage(viewDesc, visualPrompt, index, key) {
   return webp.uri;
 }
 
-// 3. Flujo Principal
+// 3. Orquestador de Creación de Producto
 export async function createAutoProduct({ name, price, photoUri, cache, onStep }) {
   const apiKey = await getApiKey();
 
-  // Optimizar foto base
+  // Optimizar la foto antes de enviarla
   const small = await manipulateAsync(
     photoUri,
     [{ resize: { width: 1024 } }],
     { compress: 0.82, format: SaveFormat.JPEG, base64: true }
   );
 
-  // Paso 1: Ficha con IA
-  onStep("Conectando con Google AI y analizando foto…");
+  // Paso 1: Generar textos con IA
+  onStep("Analizando foto y generando ficha SEO…");
   cache.text = cache.text || (await generateText(name, small.base64, apiKey));
 
   cache.files = cache.files || [];
   cache.media = cache.media || [];
 
-  // Paso 2: Generar fotos en fondo blanco
+  // Paso 2: Generar y subir fotos en fondo blanco
   for (let i = 0; i < VIEWS.length; i++) {
-    onStep(`Foto ${i + 1} de 4 en fondo blanco…`);
+    onStep(`Generando foto ${i + 1} de 4 en fondo blanco…`);
     try {
       if (!cache.files[i]) {
         cache.files[i] = await generateImage(VIEWS[i], cache.text.visual_prompt, i, apiKey);
@@ -193,7 +215,7 @@ export async function createAutoProduct({ name, price, photoUri, cache, onStep }
       }
     } catch (imgError) {
       console.log(`Aviso en foto ${i + 1}:`, imgError.message);
-      // Respaldo: Si Imagen 3 no está disponible, sube la foto original convertida a WebP
+      // Si Imagen 3 no está disponible, sube la foto original convertida a WebP
       if (cache.media.length === 0) {
         onStep("Optimizando foto original a WebP…");
         const fallbackWebp = await manipulateAsync(
@@ -209,7 +231,7 @@ export async function createAutoProduct({ name, price, photoUri, cache, onStep }
   }
 
   // Paso 3: Publicar en WooCommerce
-  onStep("Publicando en WooCommerce…");
+  onStep("Publicando producto en WooCommerce…");
   const { title, short_description, description } = cache.text;
 
   return createProduct({
