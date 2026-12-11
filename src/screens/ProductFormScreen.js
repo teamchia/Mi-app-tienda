@@ -113,6 +113,7 @@ export default function ProductFormScreen({ route, navigation }) {
         setCategories(cats);
         if (isEditing) {
           var p = await fetchProduct(productId);
+          originalHtml.current = { short: p.short_description || "", long: p.description || "" };
           setName(p.name || "");
           setPrice(p.regular_price || p.price || "");
           setShortDescription(stripHtml(p.short_description || ""));
@@ -122,7 +123,7 @@ export default function ProductFormScreen({ route, navigation }) {
           setProductType(p.type || "simple");
           setImages(
             (p.images || []).slice(0, MAX_IMAGES).map(function(img) {
-              return { src: img.src, alt: img.alt || "", uploaded: true };
+              return { id: img.id, src: img.src, alt: img.alt || "", uploaded: true };
             })
           );
           setAttributes(p.attributes || []);
@@ -138,6 +139,8 @@ export default function ProductFormScreen({ route, navigation }) {
       }
     })();
   }, [productId]);
+
+  var originalHtml = React.useRef({});
 
   var draftProduct = useMemo(function() {
     return {
@@ -183,7 +186,7 @@ export default function ProductFormScreen({ route, navigation }) {
       setImageUploading(true);
       var uploaded = await uploadImage(localUri);
       setImages(function(prev) {
-        return [...prev, { src: uploaded.src, alt: uploaded.alt || "", uploaded: true }];
+        return [...prev, { id: uploaded.id, src: uploaded.src, alt: uploaded.alt || "", uploaded: true }];
       });
       Alert.alert("Imagen subida", "La imagen se agrego correctamente.");
     } catch (e) {
@@ -390,12 +393,12 @@ export default function ProductFormScreen({ route, navigation }) {
         name: name,
         type: productType,
         regular_price: productType === "simple" ? String(price) : undefined,
-        short_description: shortDescription,
-        description: description,
+        short_description: isEditing && shortDescription === stripHtml(originalHtml.current.short) ? undefined : shortDescription,
+        description: isEditing && description === stripHtml(originalHtml.current.long) ? undefined : description,
         categories: selectedCategoryIds.map(function(id) { return { id: id }; }),
-        images: images.map(function(img) { return { src: img.src, alt: img.alt }; }),
+        images: images.map(function(img) { return img.id ? { id: img.id, alt: img.alt } : { src: img.src, alt: img.alt }; }),
         meta_data: [{ key: FOCUS_KEYWORD_META_KEY, value: focusKeyword }],
-        attributes: attributes.map(function(a) {
+        attributes: productType !== "variable" ? undefined : attributes.map(function(a) {
           return {
             id: a.isNew ? undefined : a.id,
             name: a.name,

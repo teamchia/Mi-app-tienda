@@ -229,41 +229,25 @@ export async function fetchAttributeTerms(attributeId) {
 
 // ---------- Media / Imágenes ----------
 
-export async function uploadImage(localUri) {
-  const { siteUrl, consumerKey, consumerSecret } = await getCredentials();
-  if (!siteUrl || !consumerKey || !consumerSecret) {
-    throw new Error("Faltan credenciales.");
+export async function uploadImage(localUri, alt = "") {
+  const { siteUrl } = await getCredentials();
+  const user = await SecureStore.getItemAsync("wp_user");
+  const pass = await SecureStore.getItemAsync("wp_app_password");
+  if (!siteUrl || !user || !pass) {
+    throw new Error("Falta la URL o la contraseña de aplicación (pestaña Crear IA).");
   }
-
   const filename = localUri.split("/").pop();
-  const match = /\.(\w+)$/.exec(filename);
-  const ext = match ? match[1].toLowerCase() : "jpg";
-  const mimeType = ext === "png" ? "image/png" : "image/jpeg";
-
-  const formData = new FormData();
-  formData.append("file", {
-    uri: localUri,
-    name: filename,
-    type: mimeType,
+  const ext = filename.split(".").pop().toLowerCase();
+  const type = ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
+  const form = new FormData();
+  form.append("file", { uri: localUri, name: filename, type });
+  if (alt) form.append("alt_text", alt);
+  const res = await fetch(`${siteUrl}/wp-json/wp/v2/media`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${encodeBase64(`${user}:${pass}`)}` },
+    body: form,
   });
-
-  const credentials = encodeBase64(`${consumerKey}:${consumerSecret}`);
-
-  const response = await axios.post(
-    `${siteUrl}/wp-json/wp/v2/media`,
-    formData,
-    {
-      headers: {
-        "Content-Type": "multipart/form-data",
-        Authorization: `Basic ${credentials}`,
-      },
-      timeout: 60000,
-    }
-  );
-
-  return {
-    id: response.data.id,
-    src: response.data.source_url,
-    alt: response.data.alt_text || "",
-  };
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || `Error ${res.status} al subir la imagen`);
+  return { id: data.id, src: data.source_url, alt: data.alt_text || "" };
 }

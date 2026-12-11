@@ -8,6 +8,7 @@ import { hasCredentials } from "../api/woocommerce";
 import { useTheme } from "../context/ThemeContext";
 
 import DashboardScreen from "../screens/DashboardScreen";
+import QuickCreateScreen from "../screens/QuickCreateScreen";
 import ProductsScreen from "../screens/ProductsScreen";
 import ProductFormScreen from "../screens/ProductFormScreen";
 import SettingsScreen from "../screens/SettingsScreen";
@@ -58,6 +59,11 @@ function TabNavigator() {
             return <TabIcon icon="🏠" color={color} />;
           },
         }}
+      />
+      <Tab.Screen
+        name="QuickCreate"
+        component={QuickCreateScreen}
+        options={{ tabBarLabel: "Crear IA", tabBarIcon: ({ color }) => <TabIcon icon="✨" color={color} /> }}
       />
       <Tab.Screen
         name="Products"
