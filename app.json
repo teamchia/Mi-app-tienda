@@ -19,9 +19,7 @@
       },
       "permissions": [
         "CAMERA",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.READ_MEDIA_IMAGES"
       ]
     },
     "web": {
@@ -32,7 +30,7 @@
         "expo-image-picker",
         {
           "photosPermission": "La app necesita acceso a tus fotos para crear productos con IA.",
-          "cameraPermission": "La app necesita acceso a la cámara para tomar fotos de productos."
+          "cameraPermission": "La app necesita acceso a la cámara para tomar fotos."
         }
       ],
       "expo-secure-store"
