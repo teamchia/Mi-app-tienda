@@ -1,253 +1,109 @@
-import axios from "axios";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import * as FileSystem from "expo-file-system";
 
-// React Native (Hermes) no incluye `btoa` de forma nativa, así que lo
-// implementamos manualmente en vez de depender de una función global
-// que no existe en el motor de la app y provocaría un crash al subir imágenes.
-const BASE64_CHARS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-function encodeBase64(input) {
-  let output = "";
-  let i = 0;
-  while (i < input.length) {
-    const c1 = input.charCodeAt(i++) & 0xff;
-    const c2 = i < input.length ? input.charCodeAt(i++) & 0xff : NaN;
-    const c3 = i < input.length ? input.charCodeAt(i++) & 0xff : NaN;
-
-    const e1 = c1 >> 2;
-    const e2 = ((c1 & 3) << 4) | (isNaN(c2) ? 0 : c2 >> 4);
-    const e3 = isNaN(c2) ? 64 : ((c2 & 15) << 2) | (isNaN(c3) ? 0 : c3 >> 6);
-    const e4 = isNaN(c3) ? 64 : c3 & 63;
-
-    output +=
-      BASE64_CHARS[e1] + BASE64_CHARS[e2] + BASE64_CHARS[e3] + BASE64_CHARS[e4];
+// Lector universal de credenciales (busca en SecureStore y AsyncStorage)
+async function getStoreValue(keys) {
+  for (const k of keys) {
+    try {
+      const val = await SecureStore.getItemAsync(k);
+      if (val && val.trim()) return val.trim();
+    } catch (e) {}
+    try {
+      const val = await AsyncStorage.getItem(k);
+      if (val && val.trim()) return val.trim();
+    } catch (e) {}
   }
-  return output;
-}
-
-const KEY_URL = "wc_site_url";
-const KEY_CK = "wc_consumer_key";
-const KEY_CS = "wc_consumer_secret";
-
-export async function saveCredentials({ siteUrl, consumerKey, consumerSecret }) {
-  await SecureStore.setItemAsync(KEY_URL, siteUrl.trim().replace(/\/+$/, ""));
-  await SecureStore.setItemAsync(KEY_CK, consumerKey.trim());
-  await SecureStore.setItemAsync(KEY_CS, consumerSecret.trim());
+  return null;
 }
 
 export async function getCredentials() {
-  const siteUrl = await SecureStore.getItemAsync(KEY_URL);
-  const consumerKey = await SecureStore.getItemAsync(KEY_CK);
-  const consumerSecret = await SecureStore.getItemAsync(KEY_CS);
-  return { siteUrl, consumerKey, consumerSecret };
-}
+  const url = await getStoreValue(["wc_url", "wp_url", "url", "site_url"]);
+  const wcKey = await getStoreValue(["wc_key", "consumer_key", "ck"]);
+  const wcSecret = await getStoreValue(["wc_secret", "consumer_secret", "cs"]);
+  const wpUser = await getStoreValue(["wp_user", "username", "user"]);
+  const wpPass = await getStoreValue(["wp_app_pass", "wp_app_password", "wp_password", "app_password"]);
 
-export async function hasCredentials() {
-  const { siteUrl, consumerKey, consumerSecret } = await getCredentials();
-  return Boolean(siteUrl && consumerKey && consumerSecret);
-}
+  if (!url) throw new Error("Falta la URL de la tienda. Configúrala en Ajustes.");
+  if (!wpUser || !wpPass) throw new Error("Falta el Usuario o Contraseña de Aplicación de WordPress en Ajustes.");
 
-async function client() {
-  const { siteUrl, consumerKey, consumerSecret } = await getCredentials();
-  if (!siteUrl || !consumerKey || !consumerSecret) {
-    throw new Error(
-      "Faltan credenciales de WooCommerce. Configúralas en Ajustes."
-    );
-  }
-  return axios.create({
-    baseURL: `${siteUrl}/wp-json/wc/v3`,
-    auth: {
-      username: consumerKey,
-      password: consumerSecret,
-    },
-    timeout: 15000,
-  });
-}
-
-// ---------- Productos ----------
-
-export async function fetchProducts({ page = 1, perPage = 50, category, search } = {}) {
-  const api = await client();
-  const { data, headers } = await api.get("/products", {
-    params: {
-      page,
-      per_page: perPage,
-      category,
-      search,
-      status: "any",
-    },
-  });
   return {
-    products: data,
-    totalPages: Number(headers["x-wp-totalpages"] || 1),
-    total: Number(headers["x-wp-total"] || data.length),
+    url: url.replace(/\/$/, ""),
+    wcKey,
+    wcSecret,
+    wpUser,
+    wpPass: wpPass.replace(/\s+/g, ""), // Limpiar espacios de la contraseña
   };
 }
 
-export async function fetchAllProducts() {
-  let page = 1;
-  let all = [];
-  while (true) {
-    const { products, totalPages } = await fetchProducts({ page, perPage: 100 });
-    all = all.concat(products);
-    if (page >= totalPages) break;
-    page += 1;
+// 1. Subir imagen a la biblioteca de medios de WordPress
+export async function uploadImage(fileUri, title = "Producto") {
+  const { url, wpUser, wpPass } = await getCredentials();
+
+  const authHeader = `Basic ${btoa(`${wpUser}:${wpPass}`)}`;
+  const cleanTitle = (title || "producto").toLowerCase().replace(/[^a-z0-9]/g, "-").slice(0, 30);
+  const filename = `${cleanTitle}-${Date.now()}.webp`;
+
+  const endpoint = `${url}/wp-json/wp/v2/media`;
+
+  const uploadResult = await FileSystem.uploadAsync(endpoint, fileUri, {
+    httpMethod: "POST",
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    headers: {
+      Authorization: authHeader,
+      Accept: "application/json",
+    },
+    parameters: {
+      title: title || "Foto de Producto",
+      alt_text: title || "Foto de Producto",
+    },
+  });
+
+  if (uploadResult.status !== 201 && uploadResult.status !== 200) {
+    let errorDetail = uploadResult.body;
+    try {
+      const parsed = JSON.parse(uploadResult.body);
+      errorDetail = parsed.message || uploadResult.body;
+    } catch (e) {}
+    throw new Error(`WordPress rechazó la imagen (${uploadResult.status}): ${errorDetail}`);
   }
-  return all;
-}
 
-export async function fetchProduct(id) {
-  const api = await client();
-  const { data } = await api.get(`/products/${id}`);
-  return data;
-}
-
-export async function createProduct(payload) {
-  const api = await client();
-  const { data } = await api.post("/products", payload);
-  return data;
-}
-
-export async function updateProduct(id, payload) {
-  const api = await client();
-  const { data } = await api.put(`/products/${id}`, payload);
-  return data;
-}
-
-export async function deleteProduct(id) {
-  const api = await client();
-  const { data } = await api.delete(`/products/${id}`, { params: { force: true } });
-  return data;
-}
-
-export async function duplicateProduct(id) {
-  const original = await fetchProduct(id);
-
-  // Quitamos campos que no se deben copiar (identificadores únicos, fechas, slug, etc.)
-  const {
-    id: _id,
-    slug: _slug,
-    permalink: _permalink,
-    date_created: _dc,
-    date_created_gmt: _dcg,
-    date_modified: _dm,
-    date_modified_gmt: _dmg,
-    sku: _sku,
-    ...rest
-  } = original;
-
-  const payload = {
-    ...rest,
-    name: `${original.name} (copia)`,
-    status: "draft",
+  const mediaData = JSON.parse(uploadResult.body);
+  return {
+    id: mediaData.id,
+    src: mediaData.source_url,
   };
-
-  const api = await client();
-  const { data } = await api.post("/products", payload);
-  return data;
 }
 
-// ---------- Categorías ----------
+// 2. Crear producto en WooCommerce vía REST API
+export async function createProduct(productData) {
+  const { url, wcKey, wcSecret, wpUser, wpPass } = await getCredentials();
 
-export async function fetchCategories() {
-  const api = await client();
-  const { data } = await api.get("/products/categories", {
-    params: { per_page: 100 },
-  });
-  return data;
-}
-
-export async function createCategory(name) {
-  const api = await client();
-  const { data } = await api.post("/products/categories", { name });
-  return data;
-}
-
-// ---------- Variaciones ----------
-
-export async function fetchVariations(productId) {
-  const api = await client();
-  const { data } = await api.get(`/products/${productId}/variations`, {
-    params: { per_page: 100 },
-  });
-  return data;
-}
-
-export async function createVariation(productId, payload) {
-  const api = await client();
-  const { data } = await api.post(`/products/${productId}/variations`, payload);
-  return data;
-}
-
-export async function updateVariation(productId, variationId, payload) {
-  const api = await client();
-  const { data } = await api.put(
-    `/products/${productId}/variations/${variationId}`,
-    payload
-  );
-  return data;
-}
-
-export async function deleteVariation(productId, variationId) {
-  const api = await client();
-  const { data } = await api.delete(
-    `/products/${productId}/variations/${variationId}`,
-    { params: { force: true } }
-  );
-  return data;
-}
-
-// ---------- Atributos ----------
-
-export async function fetchAttributes() {
-  const api = await client();
-  const { data } = await api.get("/products/attributes", {
-    params: { per_page: 100 },
-  });
-  return data;
-}
-
-export async function createAttribute(name) {
-  const api = await client();
-  const { data } = await api.post("/products/attributes", {
-    name,
-    type: "select",
-    has_archives: false,
-  });
-  return data;
-}
-
-export async function fetchAttributeTerms(attributeId) {
-  const api = await client();
-  const { data } = await api.get(
-    `/products/attributes/${attributeId}/terms`,
-    { params: { per_page: 100 } }
-  );
-  return data;
-}
-
-// ---------- Media / Imágenes ----------
-
-export async function uploadImage(localUri, alt = "") {
-  const { siteUrl } = await getCredentials();
-  const user = await SecureStore.getItemAsync("wp_user");
-  const pass = await SecureStore.getItemAsync("wp_app_password");
-  if (!siteUrl || !user || !pass) {
-    throw new Error("Falta la URL o la contraseña de aplicación (pestaña Crear IA).");
+  let authHeader = "";
+  if (wcKey && wcSecret) {
+    authHeader = `Basic ${btoa(`${wcKey}:${wcSecret}`)}`;
+  } else {
+    // Si no hay claves de WooCommerce, usa la de WordPress si tiene permisos de admin
+    authHeader = `Basic ${btoa(`${wpUser}:${wpPass}`)}`;
   }
-  const filename = localUri.split("/").pop();
-  const ext = filename.split(".").pop().toLowerCase();
-  const type = ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
-  const form = new FormData();
-  form.append("file", { uri: localUri, name: filename, type });
-  if (alt) form.append("alt_text", alt);
-  const res = await fetch(`${siteUrl}/wp-json/wp/v2/media`, {
+
+  const endpoint = `${url}/wp-json/wc/v3/products`;
+
+  const res = await fetch(endpoint, {
     method: "POST",
-    headers: { Authorization: `Basic ${encodeBase64(`${user}:${pass}`)}` },
-    body: form,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: authHeader,
+    },
+    body: JSON.stringify(productData),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || `Error ${res.status} al subir la imagen`);
-  return { id: data.id, src: data.source_url, alt: data.alt_text || "" };
+
+  const json = await res.json();
+
+  if (!res.ok) {
+    throw new Error(json.message || `Error al crear producto en WooCommerce: HTTP ${res.status}`);
+  }
+
+  return json;
 }
